@@ -2,6 +2,10 @@
 
 Before planning, writing, or running tests, read the [shared testing standard](../foundation/docs/TESTING_STANDARD.md) for test design, acceptance criteria traceability, and evidence. Use this guide for project commands, fixtures, and report paths. Record any project exception to a shared rule here and identify the rule it changes.
 
+## BMad build planning
+
+For behavior changes, use the plan approval to confirm the public test seams before writing tests. Name what each seam proves, order the tests before the corresponding implementation tasks, and record red and green evidence in Verification. Use the shared standard to determine which changes need test-first evidence.
+
 ## Commands and fixtures
 
 - Run `npm test` from the project root to test the ticket tools. Application checks still need to be set up for the selected stack.
