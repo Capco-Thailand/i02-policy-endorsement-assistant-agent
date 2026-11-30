@@ -1,5 +1,6 @@
 [workflow]
 persistent_facts = [
+  "For database-backed local work, run API and database commands as documented in docs/API_DEVELOPMENT.md. They load DATABASE_URL from the ignored repository-root .env when present and honor a process environment override. Use a separate disposable TEST_DATABASE_URL for integration tests. Keep connection strings out of plans, logs, and committed files.",
   "Open implementation pull requests ready for review by default. Do not mark a PR draft unless the user explicitly requests a draft.",
   "For a GitHub Issue build, read the linked docs/tickets/fr-<feature-id>-<slug>.md requirement file before planning. The Issue displays a synchronized copy of the full ticket; the local file owns requirement changes and the Issue owns delivery tracking. The filename keeps the FR ID; docs/backlog/README.md records build order separately. Use docs/TICKETING.md for the workflow.",
   "For UI work, read the ticket's UX DESIGN.md and EXPERIENCE.md companions and linked design/page/<pagename>.html mockups before planning the implementation. Follow the spines when a mockup conflicts with them. Include the relevant UI states and accessibility behavior in acceptance and verification.",
