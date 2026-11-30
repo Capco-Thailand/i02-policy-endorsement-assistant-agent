@@ -28,7 +28,7 @@ In the same PR as a behavior change, update the local ticket for ticket-level sc
 ## Ticket creation flow
 
 1. Move the backlog draft to a numbered local ticket; refine scope, dependencies, open questions, and testable acceptance criteria.
-2. For UI work, complete and verify `DESIGN.md`, `EXPERIENCE.md`, and browser-viewable HTML mockups. Add their paths to the local ticket.
+2. For a UI ticket, configure the project theme in [UX_THEME_FOUNDATION.md](UX_THEME_FOUNDATION.md) if this is the first handoff, then complete and verify `DESIGN.md`, `EXPERIENCE.md`, and browser-viewable HTML mockups. Add their paths to the local ticket. A requirement without UI uses the ticket's non-UI verification path.
 3. Commit the ticket and UX handoff on a task branch. Open one PR with `Issue: Pending` and `Type: ticket/UX`; after validation, auto-merge follows repository branch rules when enabled.
 4. After the merge, run `npm run ticket:create -- docs/tickets/<file>.md` to create or reuse the GitHub Issue and link the merged ticket. Review the Issue and any link PR before implementation.
 

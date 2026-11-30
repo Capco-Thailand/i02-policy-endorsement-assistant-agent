@@ -1,121 +1,121 @@
-# BMad workflow starter: คู่มือเริ่มแอปใหม่
+# BMad workflow starter: New application setup guide
 
-รีโปนี้เก็บ **วิธีทำงานเดิม** ตั้งแต่ PRD → ticket/UX handoff → GitHub Issue → implementation plan → `bmad-build` → browser E2E → implementation PR → ปิด Issue หลัง merge ส่วนโค้ดแอปเดิมถูกนำออกแล้ว เอกสารและสคริปต์บางส่วนยังมีค่าเฉพาะโปรเจกต์เดิม จึงต้องตั้งค่าแต่ละขั้นให้ตรงกับแอปใหม่ก่อนใช้งานขั้นนั้น
+This repository preserves the delivery sequence: PRD → ticket/UX handoff → GitHub Issue → implementation plan → `bmad-build` → browser E2E → implementation PR → close the Issue after merge. The former application source has been removed. Some documents and scripts still contain project-specific settings; adapt each stage before using it for a new application.
 
-เอกสารนี้เป็นลำดับงานสำหรับ AI agent ที่รับหน้าที่ตั้งโปรเจกต์ใหม่ อ่าน [AGENTS.md](AGENTS.md) สำหรับกฎที่ใช้ระหว่างทำงาน และ [docs/TICKETING.md](docs/TICKETING.md) สำหรับรายละเอียด ticket/Issue workflow หากผู้ใช้ขอเพียงแค่เริ่มตั้งค่า ให้ทำเฉพาะขั้นตั้งค่าและการตรวจสอบในเอกสารนี้ ยังไม่ต้องสร้าง feature ticket หรือเปิด Issue เอง
+This guide is for AI agents setting up a new project. Read [AGENTS.md](AGENTS.md) for working rules and [docs/TICKETING.md](docs/TICKETING.md) for the ticket/Issue workflow. If the user requests setup only, complete the setup and checks here; do not create a feature ticket or Issue.
 
-## สถานะของ starter ตอนนี้
+## Current starter state
 
-- `.agents/skills/`, `_bmad/`, `_bmad/custom/`, สคริปต์ ticket ใน `scripts/`, template และเอกสารมาตรฐานยังอยู่
-- `package.json` มีเพียงคำสั่ง ticket, `plan:issues` และ `npm test` สำหรับทดสอบสคริปต์ ยังไม่มี source ของแอป, workspace, คำสั่ง `dev`, `build`, `typecheck`, `format:check` หรือ `test:e2e`
-- [docs/PRD.md](docs/PRD.md) ยังเป็น PRD ของแอปประกันเดิม ต้องเขียนใหม่จากขอบเขตของแอปใหม่ก่อนนำไปใช้
-- `_bmad/config.toml` ยังเก็บชื่อโปรเจกต์เดิมและเป็นไฟล์ที่ installer ดูแล ให้เปลี่ยนคำตอบผ่าน BMad setup; ตรวจ `_bmad/custom/` และ active initiative ด้วย
-- `FR` ยังเป็น feature ID prefix ในเอกสาร, skill reference, script, test และ Issue template เปลี่ยนเป็นตัวย่ออื่นได้ แต่ต้องเปลี่ยนทุกจุดที่เกี่ยวข้องพร้อมกัน
-- GitHub Actions ใน `.github/workflows/` ถูกปิดด้วย `if: false`; `ticket-check.yml` ยังอ้าง Postgres/pgvector, `apps/api` และคำสั่งตรวจแอปเดิม ห้ามถือว่ามี CI หรือ auto-merge ใช้งานแล้ว
-- `docs/backlog/`, `docs/tickets/`, `docs/implementation-plan/` และ `design/` อาจยังไม่มี ให้สร้างเมื่อมีงานจริง
+- `.agents/skills/`, `_bmad/`, `_bmad/custom/`, ticket scripts in `scripts/`, templates, and standards documents remain.
+- `package.json` provides ticket commands, `plan:issues`, and `npm test` for script tests. There is no application source or workspace, and no `dev`, `build`, `typecheck`, `format:check`, or `test:e2e` command.
+- [docs/PRD.md](docs/PRD.md) still describes the former insurance application. Rewrite it for the new application's scope before use.
+- `_bmad/config.toml` still contains the former project name and is installer-managed. Change setup answers through BMad setup; inspect `_bmad/custom/` and the active initiative as well.
+- `FR` remains the feature ID prefix in documents, skill references, scripts, tests, and Issue templates. Changing it requires a coordinated update.
+- GitHub Actions under `.github/workflows/` are disabled with `if: false`. `ticket-check.yml` still references Postgres/pgvector, `apps/api`, and checks for the former application. CI and auto-merge are not ready.
+- `docs/backlog/`, `docs/tickets/`, `docs/implementation-plan/`, and `design/` may not exist yet. Create them when work requires them.
 
-ก่อนใช้ workflow ใน repo ใหม่ ตรวจว่าเครื่องมี Node.js/npm สำหรับสคริปต์, `gh` ที่ล็อกอินกับ **repo ปลายทางที่ถูกต้อง** สำหรับ Issue/PR, `codex` สำหรับ `plan:issues` และ `uv` เมื่อต้องรัน BMad setup ตรวจด้วย `git remote -v`, `gh repo view` และ `npm run` ก่อนใช้คำสั่งที่เปลี่ยน GitHub การทดสอบ browser E2E ต้องมี browser และ test environment ของแอปจริง หากเครื่องมือใดยังไม่มี ให้บันทึกเป็นงานตั้งค่าที่ค้างอยู่แทนการรายงานว่า flow พร้อมแล้ว
+Before using the workflow in a new repository, check for Node.js/npm for scripts, `gh` authenticated to the **correct target repository** for Issues and PRs, `codex` for `plan:issues`, and `uv` for BMad setup. Check `git remote -v`, `gh repo view`, and `npm run` before commands that change GitHub state. Browser E2E needs a browser and a test environment for the actual application. Record missing tools or environments as setup work instead of reporting the flow ready.
 
-## วิธีทำงานของ AI เมื่อได้รับคำสั่งให้เริ่มโปรเจกต์
+## How AI agents should start a new project
 
-1. **ตรวจของที่มีอยู่ก่อนถาม**: อ่าน `AGENTS.md`, README นี้, `docs/TICKETING.md`, `package.json`, `_bmad/custom/`, `.agents/skills/bmad/references/do-feature.md` และ `.github/workflows/`; ตรวจ branch, worktree, remote, Issue/PR เดิม และโครงสร้างไฟล์เท่าที่เกี่ยวข้อง อย่าเดาว่าเอกสารเก่าคือ requirement ของแอปใหม่
-2. **สรุปสิ่งที่รู้กับสิ่งที่ยังต้องตัดสินใจ**: ใช้คำถามในหัวข้อถัดไป เฉพาะเรื่องที่ยังอนุมานจากผู้ใช้หรือรีโปไม่ได้ ถามเป็นชุดสั้นตามลำดับความจำเป็น พร้อมเสนอค่าเริ่มต้นที่รักษา flow เดิม ผู้ใช้ตอบเฉพาะจุดตัดสินใจ ส่วนการไล่แก้ไฟล์และตรวจความสอดคล้องเป็นงานของ AI
-3. **ตั้งค่าจากคำตอบจริง**: แก้เอกสาร, skill override, script, template และแอปให้สอดคล้องกัน ปรับเฉพาะส่วนที่เกี่ยวกับโปรเจกต์ใหม่ เก็บลำดับ ticket/UX PR merge → Issue → implementation PR แบบเดิม เว้นแต่ผู้ใช้สั่งเปลี่ยน
-4. **ตรวจทุกจุดก่อนส่งมอบ**: รัน test/check ที่มีจริง ตรวจ path และคำสั่งทุกตัวที่เอกสารกล่าวถึง ตรวจความสอดคล้องของ feature prefix กับ script/test/template ตรวจว่า GitHub workflow ยังปิดอยู่จนกว่าจะทดสอบกับ repo ใหม่แล้ว รายงานสิ่งที่ตั้งเสร็จและสิ่งที่ยังรอคำตอบหรือระบบภายนอก
+1. **Inspect before asking:** Read `AGENTS.md`, this README, `docs/TICKETING.md`, `package.json`, `_bmad/custom/`, `.agents/skills/bmad/references/do-feature.md`, and `.github/workflows/`. Inspect the relevant branch, worktree, remote, existing Issues/PRs, and file structure. Do not treat former project documents as new requirements.
+2. **State what is known and undecided:** Use the questions below only when the user's instructions and repository do not supply an answer. Ask a short, prioritized set and propose defaults that preserve the existing flow. The user decides open points; the agent edits files and checks consistency.
+3. **Configure from actual decisions:** Update documents, skill overrides, scripts, templates, and application setup together. Change project-specific parts while keeping ticket/UX PR merge → Issue → implementation PR unless the user requests another sequence.
+4. **Verify before handoff:** Run existing checks, verify referenced paths and commands, and check the feature prefix across scripts, tests, and templates. Keep GitHub workflows disabled until tested in the new repository. Report completed setup and outstanding decisions or external systems.
 
-### คำถามที่ต้องหาคำตอบจากผู้ใช้
+### Questions to resolve with the user
 
-ถามเฉพาะเมื่อรีโปหรือคำสั่งก่อนหน้ายังตอบไม่ได้ แบ่งถามตามงานที่กำลังจะทำ หากผู้ใช้ยังไม่เลือก stack ให้เสนอทางเลือกที่เหมาะกับขอบเขตงานพร้อมเหตุผล ไม่ยก stack เดิมเป็นค่าเริ่มต้นโดยอัตโนมัติ
+Ask only when the repository or prior instructions do not answer them. Group questions around the current work. If the stack is undecided, suggest suitable options with reasons; do not default to the former stack.
 
-| เรื่อง | ถามอะไร | นำคำตอบไปใช้ที่ไหน |
+| Area | Question | Used in |
 | --- | --- | --- |
-| เป้าหมายและผู้ใช้ | แอปชื่ออะไร แก้ปัญหาอะไร ใครใช้ ฟีเจอร์แรกและสิ่งที่ไม่ทำคืออะไร | PRD, BMad project name, ticket แรก |
-| ขอบเขตข้อมูลและความปลอดภัย | รับข้อมูลชนิดใด มีข้อมูลจริงหรือข้อมูลอ่อนไหวไหม ใครเข้าถึง/แก้ไขได้ การกระทำใดต้องมีคนอนุมัติหรือห้าม AI ทำเอง | PRD, tickets, test cases, architecture |
-| ผลลัพธ์ที่วัดได้ | จะยอมรับ MVP จากพฤติกรรมหรือค่าชี้วัดใด มีข้อกำหนดด้าน accessibility, performance, audit หรือข้อบังคับเฉพาะไหม | PRD, acceptance criteria, testing standard |
-| ระบบและการเชื่อมต่อ | เป็น web/mobile/API/agent แบบใด มีระบบเดิม ฐานข้อมูล provider หรือข้อจำกัด deployment ใดที่ต้องใช้ | ADR, coding/API docs, app structure, CI |
-| รูปแบบงาน | ใช้ `FR` ต่อหรือใช้ prefix ใด ชื่อ branch หลักและ naming convention อะไร ใช้ GitHub repo ไหน | script, test, docs, templates, workflows |
-| GitHub delivery | ต้องใช้ Issue/PR และ label เดิมไหม ใคร review, required checks อะไร และต้องการ auto-merge/auto-close หรือไม่ | Issue/PR templates, branch rules, Actions |
-| UX | มีแบรนด์, design system, ภาษา, อุปกรณ์เป้าหมาย หรือข้อจำกัดการใช้งานอะไร ต้องทำ UI หรือไม่ | design standards, UX handoff, browser checks |
-| การรันและทดสอบ | ต้องรองรับ runtime/environment ใด คำสั่งติดตั้ง/รันจริงคืออะไร มี service ภายนอกหรือ test environment ไหน | package scripts, testing standard, CI |
+| Goal and users | What is the application called, what problem does it solve, who uses it, what is the first feature, and what is out of scope? | PRD, BMad project name, first ticket |
+| Data and safety boundaries | What data is accepted? Is any data real or sensitive? Who may access or change it? Which actions require human approval or must not be taken by AI? | PRD, tickets, tests, architecture |
+| Measurable outcomes | Which behaviors or measures define MVP acceptance? Are there accessibility, performance, audit, or regulatory requirements? | PRD, acceptance criteria, testing standard |
+| Systems and integrations | Is this a web, mobile, API, or agent application? Which existing systems, databases, providers, or deployment constraints apply? | ADR, coding/API docs, app structure, CI |
+| Work conventions | Keep `FR` or use another prefix? What are the default branch, naming convention, and GitHub repository? | Scripts, tests, docs, templates, workflows |
+| GitHub delivery | Keep the current Issues, PRs, and labels? Who reviews, which checks are required, and should auto-merge or auto-close be enabled? | Issue/PR templates, branch rules, Actions |
+| UX | Is UI needed? Which brand, design system, languages, target devices, and usability constraints apply? | Design standards, UX handoff, browser checks |
+| Running and testing | Which runtime and environment must work? What are the actual install/run commands? Which external services or test environments are available? | Package scripts, testing standard, CI |
 
-#### คำถามเฉพาะสำหรับมาตรฐานงาน
+#### Questions for project standards
 
-เริ่มจากอ่านคำตอบที่มีใน PRD, โค้ด, package/config และ ADR ก่อน ถามเฉพาะข้อที่มีผลต่อการเลือกแนวทางหรือพฤติกรรมผลิตภัณฑ์ หากผู้ใช้ไม่ได้กำหนดรายละเอียดเชิงเทคนิค ให้ AI เสนอทางเลือกพร้อมเหตุผล เลือกค่าเริ่มต้นที่เหมาะกับแอป และบันทึกในเอกสารที่เกี่ยวข้อง
+Read answers already present in the PRD, code, package/config files, and ADR first. Ask only about choices that affect the approach or product behavior. When technical details are unspecified, propose suitable options, choose a reasonable default, and record it in the relevant document.
 
-| เอกสาร | ต้องรู้หรือถามอะไรเมื่อยังไม่มีคำตอบ | สิ่งที่ AI ตรวจและกำหนดเองได้ |
+| Document | Ask when undecided | Agent can inspect and define |
 | --- | --- | --- |
-| [CODING_STANDARDS.md](docs/CODING_STANDARDS.md) | มีภาษา/framework, runtime, package manager, โครงสร้าง repo หรือ dependency ที่องค์กรบังคับใช้ไหม? มีข้อจำกัดเรื่อง license, deployment หรือการใช้ AI ในโค้ดไหม? | ตรวจของที่ใช้อยู่ก่อน กำหนด formatter/linter, module boundaries, naming และคำสั่ง `format:check`, `typecheck`, `build` ให้รันได้จริง; บันทึกการตัดสินใจที่เปลี่ยนภายหลังยากใน ADR |
-| [API_DEVELOPMENT.md](docs/API_DEVELOPMENT.md) | ต้องมี API หรือไม่ ใครเป็นผู้เรียก? ใช้วิธียืนยันตัวตนและสิทธิ์แบบใด? เก็บข้อมูลที่ไหน เชื่อมระบบใด และ action ใดมีผลจริงหรือทำซ้ำไม่ได้? มี API contract หรือ versioning ที่ต้องเข้ากันได้หรือไม่? | เมื่อมี API ให้กำหนด schema, validation, error shape, logging, migration/test data, idempotency และ environment variables จาก requirement ที่ตกลงแล้ว; บันทึก route และคำสั่งหลัง implement จริง หากไม่มี API ให้ระบุว่าไม่เกี่ยวข้อง |
-| [DESIGN_STANDARD.md](docs/DESIGN_STANDARD.md) และ [VISUAL_UX_CONSTRAINTS.md](docs/VISUAL_UX_CONSTRAINTS.md) | มี UI หรือไม่? ผู้ใช้ทำงานหลักบนอุปกรณ์ใด? มี brand assets/design system, ภาษา, accessibility target หรือข้อกำหนดด้านหน้าตาและ interaction ไหม? จะใช้ visual defaults ในไฟล์ปัจจุบันหรือปรับตามแบรนด์ใหม่? | หากมี UI ให้กำหนด page map, loading/empty/error/success states, responsive behavior และ browser-viewable mockups จาก ticket/UX handoff; ตรวจว่าลิงก์และ preview ใช้งานได้ หากไม่มี UI ให้ระบุว่าไม่เกี่ยวข้อง |
-| [TESTING_STANDARD.md](docs/TESTING_STANDARD.md) | มี test environment, test data และบริการภายนอกแบบใดที่ใช้ได้? ต้องพิสูจน์เกณฑ์ยอมรับหรือความเสี่ยงใดเป็นพิเศษ? | เลือก unit/integration/API/browser checks ตาม behavior จริง จัด fixture ที่ปลอดภัย และเพิ่มคำสั่งกับรายงานเมื่อมีแอปให้ทดสอบ |
+| [CODING_STANDARDS.md](docs/CODING_STANDARDS.md) | Are any language/framework, runtime, package manager, repository structure, or dependencies required by the organization? Are there license, deployment, or AI-in-code restrictions? | Inspect the existing setup; establish formatter/linter, module boundaries, naming, and runnable `format:check`, `typecheck`, and `build` commands. Record hard-to-reverse choices in the ADR. |
+| [API_DEVELOPMENT.md](docs/API_DEVELOPMENT.md) | Is an API needed, and who calls it? What authentication and authorization apply? Where is data stored, which systems are connected, and which actions have real or non-repeatable effects? Must an existing API contract or version be supported? | If there is an API, define schema, validation, error shape, logging, migrations/test data, idempotency, and environment variables from agreed requirements. Record routes and commands after implementation. Otherwise mark this not applicable. |
+| [DESIGN_STANDARD.md](docs/DESIGN_STANDARD.md), [UX_THEME_FOUNDATION.md](docs/UX_THEME_FOUNDATION.md), and [VISUAL_UX_CONSTRAINTS.md](docs/VISUAL_UX_CONSTRAINTS.md) | Is UI needed? Which devices do users primarily use? Are there brand assets, a design system, languages, accessibility targets, or visual and interaction constraints? | If UI is needed, configure the project's theme before its first handoff. Define the page map, loading/empty/error/success states, responsive behavior, and browser-viewable mockups from the ticket/UX handoff; check links and previews. Otherwise mark UI guidance not applicable. |
+| [TESTING_STANDARD.md](docs/TESTING_STANDARD.md) | Which test environments, test data, and external services are available? What criteria or risks need specific proof? | Choose unit/integration/API/browser checks for actual behavior, prepare safe fixtures, and add commands and reports when an application exists. |
 
-หากยังไม่รู้คำตอบที่มีผลต่อ requirement, data boundary, branch/repo ปลายทาง หรือการเปิด automation ให้บันทึกเป็นคำถามค้างและทำส่วนที่ไม่ขึ้นกับคำตอบต่อไป ไม่สร้าง requirement หรือเชื่อม GitHub โดยเดาเอง ไม่ขอรหัสผ่านหรือ secret ในแชต; ระบุชื่อ secret และที่เก็บที่ต้องตั้งค่าแทน
+If a decision affecting requirements, data boundaries, the target branch/repository, or automation remains unknown, record the question and continue independent work. Do not invent requirements or change GitHub state based on a guess. Do not request passwords or secrets in chat; name the required secret and where it must be configured.
 
-ค่าเริ่มต้นคือคง GitHub ticket/UX PR → Issue → implementation PR และ `FR` ตามรีโปนี้ หากผู้ใช้ไม่ใช้ GitHub หรืออยากเปลี่ยนลำดับดังกล่าว ต้องออกแบบและตรวจ workflow ใหม่ก่อนใช้ script เดิม
+The default is this repository's GitHub ticket/UX PR → Issue → implementation PR sequence and `FR` prefix. If the user will not use GitHub or wants another sequence, redesign and verify the workflow before using the existing scripts.
 
-## ปรับรีโปตามลำดับ
+## Adapt the repository in order
 
-### 1. ตั้งค่า BMad และขอบเขตผลิตภัณฑ์
+### 1. Configure BMad and product scope
 
-- ใช้ BMad `setup` เมื่อจะเปลี่ยน install answer เช่น `project_name`; `_bmad/config.toml` เป็น installer managed ส่วน team override ที่คงทนอยู่ใน `_bmad/custom/` ตรวจ `_bmad/custom/config.user.toml` ว่า active initiative ยังชี้งานเดิมหรือไม่
-- เขียน [docs/PRD.md](docs/PRD.md) ใหม่ด้วยเป้าหมาย, ผู้ใช้, scope, ข้อจำกัดข้ามฟีเจอร์, ข้อมูล/สิทธิ์/การอนุมัติ และเกณฑ์สำเร็จของแอปใหม่ ลบลิงก์ ticket เก่าที่ไม่มีอยู่จริง
-- อ่าน `_bmad/custom/bmad-agent-po.toml`, `bmad-ux.toml`, `bmad-build.toml` และ `facilitate-templates/` แล้วปรับข้อความที่ผูกกับผลิตภัณฑ์, path, command หรือ safety rule เดิม โดยรักษาหน้าที่ PO → UX → build ตามเดิม
-- ใช้ [docs/ADR.md](docs/ADR.md) เป็นทะเบียนการตัดสินใจ บันทึกเฉพาะ architecture ที่เลือกแล้วใน `docs/adr/` และเชื่อมจาก ticket ที่พึ่งพา อย่านำ stack/เหตุผลจากแอปเก่ามาใช้โดยปริยาย
+- Use BMad `setup` to change installation answers such as `project_name`. `_bmad/config.toml` is installer-managed; durable team overrides belong in `_bmad/custom/`. Check whether `_bmad/custom/config.user.toml` still points to the former active initiative.
+- Rewrite [docs/PRD.md](docs/PRD.md) with the new application's goal, users, scope, cross-feature constraints, data/authorization/approval boundaries, and success criteria. Remove links to old tickets that no longer exist.
+- Read `_bmad/custom/bmad-agent-po.toml`, `bmad-ux.toml`, `bmad-build.toml`, and `facilitate-templates/`. Update product-specific text, paths, commands, and safety rules while preserving PO → UX → build responsibilities.
+- Use [docs/ADR.md](docs/ADR.md) as the decision register. Record only chosen architecture in `docs/adr/` and link dependent tickets to it. Do not carry over the former stack or rationale by default.
 
-**เสร็จเมื่อ:** ชื่อโปรเจกต์ถูกต้อง, active initiative ชี้งานใหม่หรือถูกล้าง, PRD ไม่มี requirement ประกันเดิม, override ที่ใช้งานจริงพูดถึงแอปใหม่ และประเด็นที่ยังไม่ตัดสินใจถูกระบุชัด
+**Done when:** The project name is correct; the active initiative points to new work or is cleared; the PRD has no former insurance requirements; active overrides describe the new application; and unresolved decisions are explicit.
 
-### 2. ยืนยัน ticket workflow และ feature ID
+### 2. Confirm ticket workflow and feature IDs
 
-- อ่าน [docs/TICKETING.md](docs/TICKETING.md) กับ [docs/TICKET_TEMPLATE.md](docs/TICKET_TEMPLATE.md) แล้วกำหนด backlog, ticket, Issue, label, dependency, Definition of Done และ branch ที่ตรงกับ repo ใหม่
-- ถ้าใช้ `FR` ต่อ ไม่ต้องเปลี่ยน prefix หากเปลี่ยน ให้ค้น `FR`, `fr-`, `FR-` ทั้งรีโป โดยเฉพาะ `scripts/ticket-workflow.mjs` (`featureId`), `scripts/reset-ticket-workflow.mjs` (ID validation), script tests, `AGENTS.md`, `docs/`, `.github/ISSUE_TEMPLATE/`, `_bmad/custom/` และ `.agents/skills/bmad/references/do-feature.md` รวมถึงชื่อไฟล์/ตัวอย่าง/branch `implement/fr-...` ปรับเป็นชุดเดียวแล้วรัน tests ห้ามเปลี่ยนเฉพาะข้อความในเอกสาร
-- ตรวจ GitHub repo, default branch, label, Issue form, PR template และค่าที่ hardcode เช่น `main`, `codex/main-backup`, `test/**`, `LEGACY`, `LAGECY` ก่อนรันคำสั่งที่สร้างหรือแก้ Issue
-- สำหรับ ticket ใหม่ ให้สร้าง `docs/backlog/README.md` เพื่อเก็บลำดับงาน; ไฟล์ ticket ใน `docs/backlog/` และ `docs/tickets/` เก็บ requirement ส่วน GitHub Issue เป็นสำเนาที่ sync และตัวติดตามสถานะ
+- Read [docs/TICKETING.md](docs/TICKETING.md) and [docs/TICKET_TEMPLATE.md](docs/TICKET_TEMPLATE.md). Set backlog, ticket, Issue, label, dependency, Definition of Done, and branch rules for the new repository.
+- Keep `FR` if it still fits. If changing it, search the repository for `FR`, `fr-`, and `FR-`, especially `scripts/ticket-workflow.mjs` (`featureId`), `scripts/reset-ticket-workflow.mjs` (ID validation), script tests, `AGENTS.md`, `docs/`, `.github/ISSUE_TEMPLATE/`, `_bmad/custom/`, `.agents/skills/bmad/references/do-feature.md`, and example paths and branches such as `implement/fr-...`. Update them together and run tests; changing documentation alone is insufficient.
+- Inspect the GitHub repository, default branch, labels, Issue form, PR template, and hard-coded values such as `main`, `codex/main-backup`, `test/**`, `LEGACY`, and `LAGECY` before commands that create or edit an Issue.
+- For new tickets, create `docs/backlog/README.md` to record build order. Files in `docs/backlog/` and `docs/tickets/` hold requirements; GitHub Issues are synchronized copies and delivery trackers.
 
-**เสร็จเมื่อ:** ID เดียวกัน resolve ได้จาก ticket → Issue → plan → implementation branch; script/test/template ใช้กติกาเดียวกัน และตรวจ repo ปลายทางแล้ว
+**Done when:** One ID resolves from ticket → Issue → plan → implementation branch; scripts, tests, and templates follow the same rules; and the target repository has been checked.
 
-### 3. เตรียมแอปและมาตรฐานที่รันได้จริง
+### 3. Prepare the application and runnable standards
 
-- สร้าง source และเลือก workspace/runtime ตามแอปใหม่ ปรับ `package.json`/lockfile ให้ `npm test` ยังทดสอบ ticket scripts ได้ และเพิ่มคำสั่งที่งานใหม่ต้องใช้จริง เช่น `dev`, `typecheck`, `format:check`, `build`, `test:e2e` อย่าเขียนคำสั่งในเอกสารหรือ CI ก่อนมี implementation ให้รันได้
-- ปรับ [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md), [docs/TESTING_STANDARD.md](docs/TESTING_STANDARD.md) และ [docs/API_DEVELOPMENT.md](docs/API_DEVELOPMENT.md) ตามภาษา, framework, รูปแบบ API, test layers, data fixtures และคำสั่งจริงของแอปใหม่
-- หากมี UI ให้ปรับ [docs/DESIGN_STANDARD.md](docs/DESIGN_STANDARD.md) กับ [docs/VISUAL_UX_CONSTRAINTS.md](docs/VISUAL_UX_CONSTRAINTS.md) ตามแบรนด์และ platform จริง เก็บ handoff แบบ `DESIGN.md`, `EXPERIENCE.md` และ HTML mockups ที่เปิดใน browser ได้เมื่อใช้ flow นี้
-- ตรวจ [AGENTS.md](AGENTS.md) และ `.agents/skills/bmad/references/do-feature.md` ให้ path, command, stack และข้อกำหนดเฉพาะแอปตรงกับ implementation โดยคงลำดับส่งงานเดิม
+- Create source and choose workspaces/runtime for the new application. Update `package.json` and its lockfile so `npm test` still checks ticket scripts, and add commands the application actually needs, such as `dev`, `typecheck`, `format:check`, `build`, and `test:e2e`. Do not document or gate CI on commands before they run.
+- Adapt [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md), [docs/TESTING_STANDARD.md](docs/TESTING_STANDARD.md), and [docs/API_DEVELOPMENT.md](docs/API_DEVELOPMENT.md) to the actual language, framework, API, test layers, fixtures, and commands.
+- If the application has UI, configure its theme in [docs/UX_THEME_FOUNDATION.md](docs/UX_THEME_FOUNDATION.md). Adapt [docs/DESIGN_STANDARD.md](docs/DESIGN_STANDARD.md) and [docs/VISUAL_UX_CONSTRAINTS.md](docs/VISUAL_UX_CONSTRAINTS.md) to its brand and platform. Keep the `DESIGN.md`, `EXPERIENCE.md`, and browser-viewable HTML mockup handoff when using this flow. Choose theme values for the new project instead of carrying over the former theme by default.
+- Check [AGENTS.md](AGENTS.md) and `.agents/skills/bmad/references/do-feature.md` for paths, commands, stack, and application-specific rules while preserving the delivery sequence.
 
-**เสร็จเมื่อ:** ก่อนเปิด implementation PR ผู้พัฒนารันแอปกับ test/check ที่ docs และ ticket อ้างได้จริง และคำสั่ง browser E2E ส่งรายงานตามที่ PR ต้องใช้ การสร้าง ticket/UX handoff แรกทำได้ก่อนมีโค้ดแอป; งาน scaffold แอปอาจเป็นส่วนหนึ่งของ implementation แรก
+**Done when:** Before the first implementation PR, developers can run the application and the checks named in docs and tickets, and browser E2E produces the required report. The first ticket/UX handoff can precede application source; scaffolding may be part of the first implementation.
 
-### 4. ตั้ง GitHub automation เมื่อ checks พร้อม
+### 4. Enable GitHub automation after checks are ready
 
-- ตรวจ `.github/workflows/ticket-check.yml`, `ticket-issue-sync.yml`, `ticket-requirement-automerge.yml`, `ticket-drift.yml` รวมถึง `.github/ISSUE_TEMPLATE/` และ `.github/pull_request_template.md`
-- เปลี่ยน service, env, migration, workspace, app test, browser E2E, artifact path, branch filter, permissions, label และ GitHub token ตาม repo ใหม่ โดยเฉพาะ Postgres/pgvector และ `apps/api` ที่ยังค้างใน `ticket-check.yml`
-- รัน script tests และ app checks ในเครื่องก่อน จากนั้นเปิด `ticket-check.yml` แบบควบคุมใน branch/repo ทดสอบ แล้วตรวจผลบน PR จริง จึงกำหนด required checks และ branch protection ทดสอบ Issue sync กับ ticket/Issue ทดสอบก่อนเปิดใช้งานทั่วไป เปิด auto-merge/auto-close หลังยืนยันพฤติกรรมและความต้องการของผู้ใช้ แล้วแก้เอกสารที่กล่าวถึงสถานะ automation
+- Inspect `.github/workflows/ticket-check.yml`, `ticket-issue-sync.yml`, `ticket-requirement-automerge.yml`, and `ticket-drift.yml`, plus `.github/ISSUE_TEMPLATE/` and `.github/pull_request_template.md`.
+- Replace services, environment, migrations, workspaces, application tests, browser E2E, artifact paths, branch filters, permissions, labels, and GitHub tokens for the new repository. In particular, remove stale Postgres/pgvector and `apps/api` assumptions from `ticket-check.yml`.
+- Run script tests and application checks locally. Enable `ticket-check.yml` in a controlled test branch/repository and inspect a real PR result before setting required checks and branch protection. Test Issue sync on a test ticket/Issue before general use. Enable auto-merge/auto-close only after confirming behavior and the user's decision, then update documentation describing automation status.
 
-**เสร็จเมื่อ:** required checks ผ่านใน PR จริง, ticket/Issue reciprocal link ถูกต้อง, สถานะ merge และ Issue ตรงกับที่กำหนด และไม่มี job ที่อ้าง service หรือ command ของแอปเก่า
+**Done when:** Required checks pass on a real PR; ticket/Issue links work in both directions; merge and Issue states match the agreed flow; and no job references services or commands from the former application.
 
-## Flow การส่ง feature หลังตั้งค่าพร้อม
+## Feature delivery after setup
 
-1. ให้ `bmad-agent-po` เขียน backlog/ticket จาก PRD โดยใช้ [docs/TICKET_TEMPLATE.md](docs/TICKET_TEMPLATE.md) และระบุ acceptance criteria, dependency, data/authorization boundary
-2. ถ้าเป็น UI ให้ `bmad-ux` ทำ `DESIGN.md`, `EXPERIENCE.md` และ mockups ที่ browser เปิดได้ แล้วลิงก์จาก ticket
-3. เปิด **ticket/UX PR หนึ่งรายการ** พร้อม `Issue: Pending`; merge ก่อนสร้าง Issue หาก Issue automation ยังปิด ให้ใช้ `npm run ticket:create -- docs/tickets/<file>.md` เพื่อสร้างหรือ reuse Issue คำสั่งนี้เขียนเลข Issue ลง local ticket แต่ไม่ commit/push ให้เอง จึงต้องนำการแก้ลิงก์กลับขึ้น default branch ตาม branch rules หากเปิด automation แล้ว ให้รอ workflow สร้าง Issue และอัปเดต ticket (หรือ merge link PR ที่ workflow เปิดเมื่อแก้ default branch ตรง ๆ ไม่ได้) ตรวจ reciprocal link ก่อนเริ่ม implementation
-4. ก่อนลงมือเขียนโค้ด ใช้ `npm run ticket:preflight -- docs/tickets/<file>.md`; อ่าน ticket, Issue, UX/ADR ที่ลิงก์ไว้ เตรียม plan ด้วย `npm run plan:issues -- <issue-number>` หรือ plan template แล้วให้ `bmad-build` ทำงานตาม plan
-5. รัน checks และ browser E2E, บันทึก acceptance criteria ที่ตรวจแล้วกับที่ยังไม่ครอบคลุม เปิด **implementation PR หนึ่งรายการ** พร้อม Issue จริง ตรวจ merge/check/Issue state ก่อนรายงานว่าเสร็จ หาก automation ยังปิด ให้จัดการการ sync และสถานะ Issue ตาม [docs/TICKETING.md](docs/TICKETING.md)
+1. Have `bmad-agent-po` write the backlog/ticket from the PRD using [docs/TICKET_TEMPLATE.md](docs/TICKET_TEMPLATE.md), including acceptance criteria, dependencies, and data/authorization boundaries.
+2. For UI work, have `bmad-ux` produce `DESIGN.md`, `EXPERIENCE.md`, and browser-viewable mockups, then link them from the ticket.
+3. Open **one ticket/UX PR** with `Issue: Pending` and merge it before Issue creation. While Issue automation is disabled, run `npm run ticket:create -- docs/tickets/<file>.md` to create or reuse the Issue. The command writes the Issue number to the local ticket but does not commit or push it; return the link change to the default branch under its branch rules. When automation is enabled, wait for the workflow to create the Issue and update the ticket, or merge its link PR if it cannot edit the default branch directly. Check the reciprocal link before implementation.
+4. Before coding, run `npm run ticket:preflight -- docs/tickets/<file>.md`. Read the ticket, Issue, and linked UX/ADR documents. Prepare a plan with `npm run plan:issues -- <issue-number>` or the plan template, then run `bmad-build`.
+5. Run checks and browser E2E. Record verified and uncovered acceptance criteria. Open **one implementation PR** with the real Issue number. Check merge, checks, and Issue state before reporting completion. While automation is disabled, manage sync and Issue status as described in [docs/TICKETING.md](docs/TICKETING.md).
 
-`bmad do fr-<number>` เป็นคำสั่งภาษาธรรมชาติของ skill ไม่ใช่ shell command และจะใช้ได้เมื่อ ticket กับ Issue พร้อมแล้ว หากเปลี่ยน prefix ต้องปรับ skill reference ด้วย สำหรับ ticket ที่มี active Issue อยู่แล้ว ให้แก้ local ticket ก่อน แล้วใช้ `npm run ticket:sync -- docs/tickets/<file>.md` เพื่อ refresh Issue เดิม
+`bmad do fr-<number>` is a natural-language skill request, not a shell command. Use it when the ticket and Issue are ready. If the prefix changes, update the skill reference too. For a ticket with an active Issue, edit the local ticket first, then refresh that Issue with `npm run ticket:sync -- docs/tickets/<file>.md`.
 
-## ตรวจความพร้อมตามจุดส่งงาน
+## Readiness checks
 
-**ก่อน ticket/UX PR แรก**
+**Before the first ticket/UX PR**
 
-- [ ] PRD, project name, ขอบเขตข้อมูลและผู้อนุมัติเป็นของแอปใหม่; active initiative ชี้งานใหม่หรือถูกล้าง
-- [ ] prefix, ticket path, Issue label, branch, GitHub repo และ skill override สอดคล้องกัน
-- [ ] ticket scripts รันได้ และ `npm test` ผ่าน
+- [ ] The PRD, project name, data boundaries, and approvers describe the new application; the active initiative points to new work or is cleared.
+- [ ] Prefix, ticket paths, Issue labels, branches, GitHub repository, and skill overrides agree.
+- [ ] Ticket scripts run and `npm test` passes.
 
-**ก่อน implementation PR แรก**
+**Before the first implementation PR**
 
-- [ ] ลิงก์ ticket/Issue อยู่บน default branch และ `ticket:preflight` ผ่าน
-- [ ] app scripts และ docs อ้างคำสั่งที่มีและรันผ่านจริง
-- [ ] UI handoff และ browser E2E มีวิธีดู/รัน/รายงานจริง หากโปรเจกต์มี UI
+- [ ] The ticket/Issue link is on the default branch and `ticket:preflight` passes.
+- [ ] Application scripts and documentation name commands that exist and pass.
+- [ ] If the application has UI, the UX handoff and browser E2E can be viewed, run, and reported.
 
-**ก่อนเปิด automation**
+**Before enabling automation**
 
-- [ ] GitHub Actions ผ่านการทดสอบใน repo ใหม่; auto-merge/auto-close เปิดเฉพาะตามข้อตกลง
-- [ ] required checks ใช้ชื่อ job ที่รันจริงและผ่านใน PR
-- [ ] ตัวอย่างและลิงก์ของโปรเจกต์เดิมที่หลงเหลือถูกแทนที่หรือระบุว่าเป็นเพียงตัวอย่าง
+- [ ] GitHub Actions have been tested in the new repository; auto-merge/auto-close are enabled only as agreed.
+- [ ] Required check names match jobs that actually run and pass on PRs.
+- [ ] Remaining examples and links from the former project have been replaced or clearly marked as examples.

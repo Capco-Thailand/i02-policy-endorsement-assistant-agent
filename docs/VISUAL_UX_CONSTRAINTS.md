@@ -1,6 +1,6 @@
 # Visual and UX Constraints
 
-Use this document when creating or changing product screens in `design/` or the new application's UI. These are the default visual preferences for the reusable workflow; replace them when the new project's brand or user research calls for a different direction. Screens should feel purpose-built for their users and tasks, not assembled from a generic SaaS template.
+Use this document when creating or changing product screens in `design/` or the application's UI. The [UX theme foundation](UX_THEME_FOUNDATION.md) owns the current project's visual choices. The patterns below are review prompts, not universal bans: use a pattern when the user's task or brand supports it and record the reason in the UX handoff. Screens should feel purpose-built for their users and tasks.
 
 ## Avoid these visual patterns
 
@@ -43,4 +43,4 @@ Use this document when creating or changing product screens in `design/` or the 
 - Make each component answer a user need. Remove components that do not help the user understand or complete a task.
 - Prefer simple, flat, restrained treatments when decoration does not add meaning.
 - Keep the interface specific to the new project's content and tasks. Make key states, facts, next actions, and consequences easy to understand where relevant.
-- Preserve the product's actual data and action boundaries. Clearly distinguish drafts, previews, submitted work, and completed changes; never imply a consequential action occurred before the system confirms it.
+- Preserve the product's actual data and action boundaries from the ticket and PRD. Label each meaningful state and consequence accurately; show completion only after the system confirms it.

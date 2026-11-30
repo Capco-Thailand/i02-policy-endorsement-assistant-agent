@@ -1,5 +1,5 @@
 <!-- bmad:context -->
-<!-- Verified 2026-11-16 against the monorepo workspace setup and ticket workflow. Managed by bmad-project-context. -->
+<!-- Verified 2026-11-26 against the selected PRD, architecture spine, and ticket workflow. Managed by bmad-project-context. -->
 
 ## BMad delivery workflow
 For a new app setup, read [README.md](README.md) for the ordered setup steps, questions for the user, and readiness checks before feature delivery.
@@ -8,7 +8,7 @@ This repository preserves the ticket, UX, implementation, and GitHub delivery fl
 
 The root `package.json` and lockfile currently provide ticket commands and their tests. Add the new application's workspaces, checks, and browser E2E command before implementation. The ticket scripts retain `FR` as the feature ID prefix; change it consistently across scripts, templates, and tests if the new project chooses another prefix.
 
-Before code or infrastructure work, adapt [CODING_STANDARDS.md](docs/CODING_STANDARDS.md) to the new stack. Before tests or security checks, adapt [TESTING_STANDARD.md](docs/TESTING_STANDARD.md). Before UX work, adapt [DESIGN_STANDARD.md](docs/DESIGN_STANDARD.md) and [VISUAL_UX_CONSTRAINTS.md](docs/VISUAL_UX_CONSTRAINTS.md). These documents still contain decisions from the previous application.
+Before code or infrastructure work, adapt [CODING_STANDARDS.md](docs/CODING_STANDARDS.md) to the new stack. Before tests or security checks, adapt [TESTING_STANDARD.md](docs/TESTING_STANDARD.md). Before UX work, read [DESIGN_STANDARD.md](docs/DESIGN_STANDARD.md), [UX_THEME_FOUNDATION.md](docs/UX_THEME_FOUNDATION.md), and [VISUAL_UX_CONSTRAINTS.md](docs/VISUAL_UX_CONSTRAINTS.md). Configure the project's theme before its first UI handoff; the reusable foundation has no preset brand.
 
 ## Project boundaries
 
@@ -32,6 +32,7 @@ Before code or infrastructure work, adapt [CODING_STANDARDS.md](docs/CODING_STAN
 - Module design: use Matt Pocock `codebase-design`; domain terminology: `domain-modeling`; hard bugs: `diagnosing-bugs`; test-first changes: `tdd`; branch or PR review: `code-review`.
 - When a task uses both, keep the local ticket file as the detailed requirements source, the GitHub Issue as its readable copy and delivery tracker, and use the Matt Pocock skill for its focused engineering method.
 - For UI ticket creation, run `bmad-ux` from the ticket requirements. UX delivers `DESIGN.md`, `EXPERIENCE.md`, and browser-viewable `design/page/<pagename>.html` mockups linked from `design/page/index.html`; Sofia links these in the local ticket. Open one PR containing the requirement ticket and UX handoff ready for review by default; use draft status only when explicitly requested. After merge, use `npm run ticket:create -- docs/tickets/<file>.md` while Issue automation is disabled. `bmad-build` follows the reviewed ticket and UX documents later, then verifies UI behavior and accessibility. See [DESIGN_STANDARD.md](docs/DESIGN_STANDARD.md) and [TICKETING.md](docs/TICKETING.md#ticket-creation-flow).
+- For every UI or UX design task, use [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill), including new screens, changes to existing screens, mockups, design systems, and design reviews. Read `.agents/skills/ui-ux-pro-max/SKILL.md` before the task; if missing, install it with `npx ui-ux-pro-max-cli init --ai universal` and read the installed skill. Its search script requires Python 3. Apply relevant layout, typography, responsive, interaction, and accessibility guidance to every affected screen, and record the checks in the UX handoff or review. For rendered UI, check desktop and 320px widths or a narrower project requirement. Keep the ticket, accepted decisions, `DESIGN.md`, `EXPERIENCE.md`, [DESIGN_STANDARD.md](docs/DESIGN_STANDARD.md), and the configured [UX_THEME_FOUNDATION.md](docs/UX_THEME_FOUNDATION.md) authoritative.
 
 ## Documentation maintenance
 
