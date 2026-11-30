@@ -3,6 +3,8 @@
 Apply these rules to application code and infrastructure changes. [PRD.md](PRD.md) defines product behavior, [ADR.md](ADR.md) records accepted architecture choices, and [TESTING_STANDARD.md](TESTING_STANDARD.md) defines verification. The new application's stack is undecided; the root npm package currently runs ticket tooling only. Record its real workspaces and commands here after they exist.
 
 ## Implementation order
+Include this file in the BMad plan's `context:` for code changes so the implementation handoff can load it. For UI work, name the page sections that merit components and give the reason for each.
+
 
 For a behavior-changing feature or fix, choose observable test seams during planning and work one vertical slice at a time: write a focused failing test, confirm the expected failure, implement enough to pass, and repeat. Refactor after the behavior is green. Documentation, formatting, and other changes without observable behavior need relevant checks rather than a failing test.
 
@@ -10,7 +12,7 @@ Implement one supported user flow end to end before generalizing it. Reuse estab
 
 ## Formatting and dependencies
 
-Use the formatter and linter selected for the new stack. For a JavaScript or TypeScript application, keep Prettier as a root development dependency with project configuration and scoped `format` and `format:check` scripts. Exclude generated files, lockfiles, build output, and documents; format only code in scope. Run the configured format check before review. A missing check is setup work, not evidence of a pass.
+Use the formatter and linter selected for the new stack. For a JavaScript or TypeScript application, keep Prettier as a root development dependency with project configuration and scoped `format` and `format:check` scripts. Exclude generated files, lockfiles, build output, and documents; format only code in scope. Before coding a JavaScript or TypeScript change, include any missing root Prettier setup in the plan and list `npm run format:check` in Verification. Format the changed code and run the check before review. A missing or failing check leaves verification incomplete.
 
 Keep one root lockfile if using npm workspaces. Add each dependency to the workspace that uses it. Record the actual install, test, typecheck, build, and browser E2E commands after the application exists; the current root package does not provide application checks.
 

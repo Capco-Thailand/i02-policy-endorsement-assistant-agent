@@ -6,7 +6,7 @@ This guide is for AI agents setting up a new project. Read [AGENTS.md](AGENTS.md
 
 ## Start here for any coding agent
 
-Run `git submodule update --init --recursive` from the project root to load the pinned standards. Open [AGENTS.md](AGENTS.md#read-before-starting) and follow the matching route for your task. If your tool needs a prompt to load repository instructions, use: “Read `AGENTS.md` from the project root. Open the listed files for this task before making changes.”
+Run `git submodule update --init --recursive` from the project root to load the pinned standards. Run `node foundation/scripts/setup-bmad.mjs` to install or check the project copies of the shared UX, Product Owner, and Build overrides. Open [AGENTS.md](AGENTS.md#read-before-starting) and follow the matching route for your task. If your tool needs a prompt to load repository instructions, use: “Read `AGENTS.md` from the project root. Open the listed files for this task before making changes.”
 
 ## Current starter state
 
@@ -63,7 +63,7 @@ The default is this repository's GitHub ticket/UX PR → Issue → implementatio
 
 - Use BMad `setup` to change installation answers such as `project_name`. `_bmad/config.toml` is installer-managed; durable team overrides belong in `_bmad/custom/`. Check whether `_bmad/custom/config.user.toml` still points to the former active initiative.
 - Rewrite [docs/PRD.md](docs/PRD.md) with the new application's goal, users, scope, cross-feature constraints, data/authorization/approval boundaries, and success criteria. Remove links to old tickets that no longer exist.
-- Read `_bmad/custom/bmad-agent-po.toml`, `bmad-ux.toml`, `bmad-build.toml`, and `facilitate-templates/`. Update product-specific text, paths, commands, and safety rules while preserving PO → UX → build responsibilities.
+- Use the foundation bootstrap for `_bmad/custom/bmad-agent-po.toml`, `bmad-ux.toml`, and `bmad-build.toml`. If a new pin introduces differences, review the comparison commands printed by setup before adopting the updated copies. Record project paths, commands, and safety rules in the project guides and `_bmad/custom/facilitate-templates/` where applicable.
 - Use [docs/ADR.md](docs/ADR.md) as the decision register. Record only chosen architecture in `docs/adr/` and link dependent tickets to it. Do not carry over the former stack or rationale by default.
 
 **Done when:** The project name is correct; the active initiative points to new work or is cleared; the PRD has no former insurance requirements; active overrides describe the new application; and unresolved decisions are explicit.
