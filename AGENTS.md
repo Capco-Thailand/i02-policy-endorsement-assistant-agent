@@ -8,7 +8,16 @@ This repository preserves the ticket, UX, implementation, and GitHub delivery fl
 
 The root `package.json` and lockfile currently provide ticket commands and their tests. Add the new application's workspaces, checks, and browser E2E command before implementation. The ticket scripts retain `FR` as the feature ID prefix; change it consistently across scripts, templates, and tests if the new project chooses another prefix.
 
-Before code or infrastructure work, adapt [CODING_STANDARDS.md](docs/CODING_STANDARDS.md) to the new stack. Before tests or security checks, adapt [TESTING_STANDARD.md](docs/TESTING_STANDARD.md). Before UX work, read [DESIGN_STANDARD.md](docs/DESIGN_STANDARD.md), [UX_THEME_FOUNDATION.md](docs/UX_THEME_FOUNDATION.md), and [VISUAL_UX_CONSTRAINTS.md](docs/VISUAL_UX_CONSTRAINTS.md). Configure the project's theme before its first UI handoff; the reusable foundation has no preset brand.
+## Read before starting
+
+Paths are relative to the project root. Open every file in the route that applies to the task.
+
+- Code or infrastructure: read `docs/CODING_STANDARDS.md`. For API work, also read `docs/API_DEVELOPMENT.md`.
+- Tests or security checks: read `docs/TESTING_STANDARD.md` for project commands and fixtures, then `foundation/docs/TESTING_STANDARD.md` for coverage, traceability, and evidence.
+- Tickets or linked GitHub Issues: read `docs/TICKETING.md` for project IDs, labels, and commands, then `foundation/docs/TICKETING.md` for the delivery sequence. When drafting a ticket, also open `foundation/docs/TICKET_TEMPLATE.md`.
+- UX: read the ticket and `docs/UX_THEME_FOUNDATION.md` for project tokens, then `foundation/docs/DESIGN_STANDARD.md` and `foundation/docs/VISUAL_UX_CONSTRAINTS.md` for the handoff and visual checks. Configure the project theme before its first UI handoff.
+
+Apply the shared standards and the settings in the corresponding project guide. When the guide names an exception and identifies the shared rule it changes, apply that exception. If a required file under `foundation/` is missing, run `git submodule update --init --recursive` from the project root. If that fails, report the missing file and the Git error before claiming the affected check is complete.
 
 ## Project boundaries
 

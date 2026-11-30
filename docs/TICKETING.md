@@ -1,4 +1,6 @@
-# Requirements and ticket workflow
+# Project ticket workflow
+
+Before drafting, refining, or implementing a ticket, read the [shared ticket workflow](../foundation/docs/TICKETING.md) for the delivery sequence and ownership of requirements. This file defines the repository paths, IDs, labels, commands, and exceptions. Use the [project template entry point](TICKET_TEMPLATE.md) when drafting a ticket.
 
 > Reuse note: this document preserves the ticket, UX, Issue, and implementation sequence. Ticket scripts and npm entry points are restored. Replace the previous project's PRD, ADR, application checks, and ticket content before using the sequence in a new project. GitHub Actions remain disabled until those checks are configured and verified.
 
@@ -8,11 +10,7 @@ The [PRD](PRD.md) records the business goal, scope, cross-feature safety boundar
 - `docs/tickets/fr-<feature-id>-<slug>.md` is the detailed requirement for a selected ticket. Keep the FR ID when moving it from backlog. Create `docs/backlog/README.md` to record build sequence separately; historical GitHub Issue numbers are separate identifiers. Keep the file's requirements and acceptance criteria current as scope changes. `FR` is the current prefix until changed consistently in scripts, templates, and tests.
 - Infrastructure or repository workflow work that is not a product feature uses `docs/tickets/chore-<slug>.md` so it does not consume an FR implementation number.
 
-The local Markdown ticket is the single source of truth for build requirements, acceptance criteria, dependencies, accepted decisions, and build readiness. The GitHub Issue displays a synchronized copy of its full Markdown content for review. GitHub Issues also track ownership, labels, discussion, delivery status, and handover. When enabled, the Issue automation block derives delivery state from merged PRs; a merged implementation PR sets Progress & Handover to Done and records the PR. Do not copy transient delivery status into the ticket. Issue discussion changes the spec only after the accepted decision is written into the local ticket. The Issue and ticket link to each other. When an active Issue already exists, preserve its number and update its requirements copy after changing the local ticket; a requirements edit or code push must not create another Issue. Record native sub-issues and blocking dependencies in GitHub where available.
-
 GitHub Issues and PRs labeled `LEGACY` are retired history. The existing misspelled label `LAGECY` has the same meaning until renamed. Exclude either label from duplicate-ticket lookup, current handoff or implementation evidence, and readiness decisions; use such records only for historical context. A new ticket may reuse the FR ID but must link an active Issue and PR.
-
-When work is selected, refine its backlog file into testable requirements and move it to `docs/tickets/fr-<feature-id>-<slug>.md` without changing its FR ID. Put `**GitHub Issue:** Pending ticket/UX PR merge` in the ticket. Before implementation, the ticket must identify dependencies, applicable UX/architecture references, acceptance criteria, and the new project's data, authorization, and human-review boundaries it touches.
 
 To reset a workflow test, preview `npm run ticket:reset -- FR-01 FR-02`, then add `--apply` to move selected tickets back to backlog, clear ticket metadata and UX references, remove linked design files and matching implementation plans, update document links, and clear standalone FR status lines from this guide. Empty plan directories, including the old `doc/implementation-plan/`, are pruned. Add `--close-issues` only when the linked GitHub Issues should also be closed. The reset preserves requirements and accepted decisions. Review the printed file list before applying; the command does not delete unrelated files.
 
@@ -27,12 +25,7 @@ In the same PR as a behavior change, update the local ticket for ticket-level sc
 
 ## Ticket creation flow
 
-1. Move the backlog draft to a numbered local ticket; refine scope, dependencies, open questions, and testable acceptance criteria.
-2. For a UI ticket, configure the project theme in [UX_THEME_FOUNDATION.md](UX_THEME_FOUNDATION.md) if this is the first handoff, then complete and verify `DESIGN.md`, `EXPERIENCE.md`, and browser-viewable HTML mockups. Add their paths to the local ticket. A requirement without UI uses the ticket's non-UI verification path.
-3. Commit the ticket and UX handoff on a task branch. Open one PR with `Issue: Pending` and `Type: ticket/UX`; after validation, auto-merge follows repository branch rules when enabled.
-4. After the merge, run `npm run ticket:create -- docs/tickets/<file>.md` to create or reuse the GitHub Issue and link the merged ticket. Review the Issue and any link PR before implementation.
-
-Implementation starts after the reviewed ticket and UX handoff are ready, the Issue exists, and the reciprocal link is on the default branch; `bmad-build` follows those approved requirements as a separate delivery flow.
+Follow the [shared ticket creation flow](../foundation/docs/TICKETING.md#ticket-creation-flow) using this project's settings above. For a UI ticket, use the [project UX theme](UX_THEME_FOUNDATION.md) and the shared design documents routed from [AGENTS.md](../AGENTS.md). Include `**GitHub Issue:** Pending ticket/UX PR merge` in the local ticket.
 
 ## End-to-end feature delivery
 
@@ -43,4 +36,3 @@ Implementation starts after the reviewed ticket and UX handoff are ready, the Is
 After a merged story ticket creates or reuses its Issue, that Issue receives `role:dev` alongside `type:story`. Run `npm run plan:issues` to prepare draft plans for eligible open Issues, or pass an Issue number to plan one. The command excludes `LEGACY` and `LAGECY`, requires the Issue's `ticket-path` marker and local ticket, and runs `ticket:preflight` before each plan. Existing plan files are skipped so a rerun does not overwrite human edits. A preflight failure stops the run; resolve the ticket state before retrying.
 
 Each plan is written to `docs/implementation-plan/<issue-title-slug>.md` using `codex exec --model gpt-6-sol`. The installed CLI does not accept `--full-auto`; the command uses `approval_policy=never` and a workspace-write sandbox to avoid interactive prompts. It supplies the Issue body as context and directs Codex to read the local ticket as the authoritative requirements. Review the draft, including its open questions and test seams, before implementation. Planning does not mark an Issue accepted or start a build.
-

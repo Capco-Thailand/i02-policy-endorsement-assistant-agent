@@ -1,8 +1,12 @@
 # BMad workflow starter: New application setup guide
 
-This repository preserves the delivery sequence: PRD → ticket/UX handoff → GitHub Issue → implementation plan → `bmad-build` → browser E2E → implementation PR → close the Issue after merge. The former application source has been removed. Some documents and scripts still contain project-specific settings; adapt each stage before using it for a new application.
+This repository preserves the delivery sequence: PRD → ticket/UX handoff → GitHub Issue → implementation plan → `bmad-build` → browser E2E → implementation PR → close the Issue after merge. The former application source has been removed. Some documents and scripts still contain project-specific settings; configure those settings before using the workflow for a new application.
 
 This guide is for AI agents setting up a new project. Read [AGENTS.md](AGENTS.md) for working rules and [docs/TICKETING.md](docs/TICKETING.md) for the ticket/Issue workflow. If the user requests setup only, complete the setup and checks here; do not create a feature ticket or Issue.
+
+## Start here for any coding agent
+
+Run `git submodule update --init --recursive` from the project root to load the pinned standards. Open [AGENTS.md](AGENTS.md#read-before-starting) and follow the matching route for your task. If your tool needs a prompt to load repository instructions, use: “Read `AGENTS.md` from the project root. Open the listed files for this task before making changes.”
 
 ## Current starter state
 
@@ -76,8 +80,8 @@ The default is this repository's GitHub ticket/UX PR → Issue → implementatio
 ### 3. Prepare the application and runnable standards
 
 - Create source and choose workspaces/runtime for the new application. Update `package.json` and its lockfile so `npm test` still checks ticket scripts, and add commands the application actually needs, such as `dev`, `typecheck`, `format:check`, `build`, and `test:e2e`. Do not document or gate CI on commands before they run.
-- Adapt [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md), [docs/TESTING_STANDARD.md](docs/TESTING_STANDARD.md), and [docs/API_DEVELOPMENT.md](docs/API_DEVELOPMENT.md) to the actual language, framework, API, test layers, fixtures, and commands.
-- If the application has UI, configure its theme in [docs/UX_THEME_FOUNDATION.md](docs/UX_THEME_FOUNDATION.md). Adapt [docs/DESIGN_STANDARD.md](docs/DESIGN_STANDARD.md) and [docs/VISUAL_UX_CONSTRAINTS.md](docs/VISUAL_UX_CONSTRAINTS.md) to its brand and platform. Keep the `DESIGN.md`, `EXPERIENCE.md`, and browser-viewable HTML mockup handoff when using this flow. Choose theme values for the new project instead of carrying over the former theme by default.
+- Configure [coding standards](docs/CODING_STANDARDS.md), the [project testing guide](docs/TESTING_STANDARD.md), and [API development](docs/API_DEVELOPMENT.md) for the actual stack, fixtures, and commands. Follow the [shared testing standard](foundation/docs/TESTING_STANDARD.md) for coverage and evidence.
+- If the application has UI, configure its theme in [docs/UX_THEME_FOUNDATION.md](docs/UX_THEME_FOUNDATION.md). Apply the [shared design standard](foundation/docs/DESIGN_STANDARD.md) and [visual and UX constraints](foundation/docs/VISUAL_UX_CONSTRAINTS.md) to its brand and platform. Keep the `DESIGN.md`, `EXPERIENCE.md`, and browser-viewable HTML mockup handoff when using this flow. Choose theme values for the new project instead of carrying over the former theme by default.
 - Check [AGENTS.md](AGENTS.md) and `.agents/skills/bmad/references/do-feature.md` for paths, commands, stack, and application-specific rules while preserving the delivery sequence.
 
 **Done when:** Before the first implementation PR, developers can run the application and the checks named in docs and tickets, and browser E2E produces the required report. The first ticket/UX handoff can precede application source; scaffolding may be part of the first implementation.
