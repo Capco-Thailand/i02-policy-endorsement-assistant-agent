@@ -29,7 +29,9 @@ Follow the [shared ticket creation flow](../foundation/docs/TICKETING.md#ticket-
 
 ## End-to-end feature delivery
 
-`bmad do fr-<number>` keeps the existing ticket/UX PR merge and Issue creation flow. Once the Issue and linked ticket exist on the default branch, follow `.agents/skills/bmad/references/do-feature.md`: read the ticket and Issue, run `ticket:preflight`, create or reuse `implement/fr-<number>-<slug>`, prepare an implementation plan from `.agents/skills/bmad-build/plan-template.md`, and run `bmad-build` from that plan. After verification, commit, push, and open one non-draft implementation PR; when enabled, the Ticket links workflow enables auto-merge after required checks pass. When enabled, the Issue workflow sets the linked Issue to Done after merge. `.agents/skills/vercel-react-view-transitions/references/implementation.md` applies only to View Transitions work.
+Route `bmad do fr-<number>` through [pod4-deliver-feature](../.agents/skills/pod4-deliver-feature/SKILL.md). Resolve the FR to one `docs/tickets/fr-<number>-*.md` and its active Issue. Use `implement/fr-<number>-<slug>` based on the current default branch, with the plan under `docs/implementation-plan/` using `.agents/skills/bmad-build/plan-template.md`. Read the Issue, ticket, and linked UX and architecture files before planning. The View Transitions skill applies when the ticket includes that work.
+
+Before the implementation PR, run the configured checks and `npm run test:e2e` and record the dated HTML report, verified criteria, and uncovered criteria in the handoff. Use the PR template and automation rules above.
 
 ## Automated implementation planning
 
