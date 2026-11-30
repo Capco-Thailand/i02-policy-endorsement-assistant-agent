@@ -39,6 +39,7 @@ export default defineConfig({
       command: 'npm run start -w apps/api',
       url: `http://localhost:${apiPort}/openapi.json`,
       env: {
+        DATABASE_URL: process.env.DATABASE_URL ?? '',
         API_PORT: String(apiPort),
         WEB_ORIGIN: `http://localhost:${webPort}`,
         CALCULATOR_URL: `http://127.0.0.1:${calculatorPort}`,
