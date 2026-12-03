@@ -58,7 +58,7 @@ function HistoryList({ entries }: { entries: HistoryEntry[] }) {
               )}
             </div>
             <div className="history-meta">
-              <strong>Approved</strong>
+              <strong>Proposal confirmed</strong>
               <time dateTime={entry.decidedAt}>
                 {new Intl.DateTimeFormat('en-GB', {
                   day: 'numeric',

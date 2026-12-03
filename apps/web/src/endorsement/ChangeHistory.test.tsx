@@ -52,7 +52,9 @@ it('shows approved snapshot details and a keyboard accessible link', () => {
     },
   } as ReturnType<typeof useHistory>);
   renderHistory();
-  expect(screen.getByText('Approved')).toBeInTheDocument();
+  expect(
+    screen.getByText('Proposal confirmed', { exact: true }),
+  ).toBeInTheDocument();
   expect(
     screen.getByRole('heading', { name: /Payment frequency.*Quarterly/i }),
   ).toBeInTheDocument();
@@ -86,7 +88,9 @@ it('shows an approved legacy decision when change details are unavailable', () =
     screen.getByRole('heading', { name: 'Change details unavailable' }),
   ).toBeInTheDocument();
   expect(screen.getByText('REQ-LEGACY')).toBeInTheDocument();
-  expect(screen.getByText('Approved')).toBeInTheDocument();
+  expect(
+    screen.getByText('Proposal confirmed', { exact: true }),
+  ).toBeInTheDocument();
   expect(
     screen.queryByRole('link', { name: /View recorded proposal/i }),
   ).not.toBeInTheDocument();
@@ -227,7 +231,9 @@ it('FR-18 labels approved records and links each exact proposal', () => {
     screen.getByRole('heading', { name: 'Approved decisions' }),
   ).toBeInTheDocument();
   expect(screen.getByText('1 record')).toBeInTheDocument();
-  expect(screen.getByText('Approved')).toBeInTheDocument();
+  expect(
+    screen.getByText('Proposal confirmed', { exact: true }),
+  ).toBeInTheDocument();
   expect(
     screen.getByRole('link', {
       name: /View recorded proposal for Secure Future Plan.*REQUEST-9/,

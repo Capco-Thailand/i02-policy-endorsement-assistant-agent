@@ -23,7 +23,7 @@ The [history mockup](../../../design/page/fr-18-history.html) includes desktop, 
 
 ## Voice and Tone
 
-Lead with “Customer change history” and explain beside the heading: “Approval records your decision on a synthetic proposal. Your policy and coverage did not change.” Use “Approved” as a text label. Say “No approved decisions yet” for empty history, with a path back to policies. Do not call a record an issued endorsement or describe rejected proposals as history entries.
+Lead with “Customer change history” and explain beside the heading: “Approval records your decision on a synthetic proposal. Your policy and coverage did not change.” Label each approved record “Proposal confirmed”. Say “No approved decisions yet” for empty history, with a path back to policies. Do not call a record an issued endorsement or describe rejected proposals as history entries.
 
 ## Component Patterns
 

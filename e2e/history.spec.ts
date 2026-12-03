@@ -92,7 +92,9 @@ test('FR-18 owner sees approved requests, rejection exclusion, original detail, 
   await expect(
     page.getByRole('heading', { name: 'Customer change history' }),
   ).toBeVisible();
-  await expect(page.getByText('Approved').first()).toBeVisible();
+  await expect(
+    page.getByText('Proposal confirmed', { exact: true }).first(),
+  ).toBeVisible();
   await expect(
     page.getByText(/Approval records your decision on a synthetic proposal/),
   ).toBeVisible();

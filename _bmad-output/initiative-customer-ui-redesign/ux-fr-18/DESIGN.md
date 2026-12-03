@@ -41,7 +41,7 @@ Inherit the accepted FR-15 to FR-17 semantic theme, shadcn preset `b51GFh7y6`, B
 
 ## Colors
 
-Use the runtime semantic aliases in frontmatter. The `APPROVED` label may have a restrained positive tint, but the decision word carries the meaning. The non-binding notice uses a muted surface and primary edge, distinct from the status label. Text targets 4.5:1 contrast and focus indicators 3:1 in light and dark themes.
+Use the runtime semantic aliases in frontmatter. The “Proposal confirmed” label may have a restrained positive tint and carries the meaning in text. The non-binding notice uses a muted surface and primary edge, distinct from the status label. Text targets 4.5:1 contrast and focus indicators 3:1 in light and dark themes.
 
 ## Typography
 
