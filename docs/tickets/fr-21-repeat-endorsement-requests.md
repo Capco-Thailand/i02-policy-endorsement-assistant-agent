@@ -2,7 +2,7 @@
 
 **Title:** [Story] Submit a repeat endorsement or replace a pending proposal
 **Labels:** `type:story`, `role:dev`
-**GitHub Issue:** Pending ticket/UX PR merge
+**GitHub Issue:** https://github.com/Capco-Thailand/i02-policy-endorsement-assistant-agent/issues/189
 **Feature ID:** FR-21
 **Product context:** [PRD](../PRD.md)
 **Risk:** High — a stale comparison or competing approvals could record a decision the customer did not review.
