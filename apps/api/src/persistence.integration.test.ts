@@ -27,10 +27,42 @@ integration('PostgreSQL persistence', () => {
       (await db.pool.query('SELECT count(*)::int AS count FROM customers'))
         .rows[0].count,
     ).toBe(2);
+    const narin = await db.policies('CUS-001');
+    expect(narin.map(({ id, status }) => ({ id, status }))).toEqual([
+      { id: 'POL-NARIN-001', status: 'ACTIVE' },
+      { id: 'POL-NARIN-002', status: 'EXPIRED' },
+      { id: 'POL-NARIN-003', status: 'ACTIVE' },
+    ]);
+    expect(narin[2]).toMatchObject({
+      label: 'Secure Future Plan',
+      effectiveDate: '2026-01-01',
+      expiryDate: '2035-12-31',
+      paymentFrequency: 'ANNUAL',
+      beneficiaries: [{ name: 'Kanya R.', allocationPercent: 100 }],
+      productTerms: {
+        insurer: 'Example Mutual (Synthetic)',
+        type: 'Life',
+        name: 'Secure Future Plan',
+        version: 'v1',
+      },
+      coverageTerms: [
+        {
+          id: 'coverage.life',
+          name: 'Life benefit',
+          amount: 750000,
+          currency: 'THB',
+        },
+      ],
+      exclusionTerms: [
+        {
+          id: 'exclusions.life',
+          text: 'The life benefit does not cover death caused by intentional self-injury.',
+        },
+      ],
+    });
     expect(
-      (await db.pool.query('SELECT count(*)::int AS count FROM policies'))
-        .rows[0].count,
-    ).toBe(3);
+      (await db.policies('CUS-002')).map(({ id, status }) => ({ id, status })),
+    ).toEqual([{ id: 'POL-MALI-001', status: 'ACTIVE' }]);
     expect(
       (
         await db.pool.query(

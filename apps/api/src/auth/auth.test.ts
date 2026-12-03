@@ -24,7 +24,7 @@ const signIn = async (
 };
 
 describe('FR-01 customer authentication', () => {
-  it('signs in a seeded customer and returns only their linked policy', async () => {
+  it('signs in a seeded customer and returns only their linked policies', async () => {
     const app = await buildApp();
     const signInResponse = await app.inject({
       method: 'POST',
@@ -42,7 +42,7 @@ describe('FR-01 customer authentication', () => {
     expect(policies.statusCode).toBe(200);
     expect(
       policies.json().policies.map((policy: { id: string }) => policy.id),
-    ).toEqual(['POL-NARIN-001', 'POL-NARIN-002']);
+    ).toEqual(['POL-NARIN-001', 'POL-NARIN-002', 'POL-NARIN-003']);
     const mali = await signIn(app, 'mali', 'MaliDemo123!');
     const maliPolicies = await app.inject({
       method: 'GET',
@@ -211,6 +211,7 @@ describe('FR-03 policy access', () => {
         status: 'ACTIVE',
       },
       { id: 'POL-NARIN-002', label: 'Classic Life Plan', status: 'EXPIRED' },
+      { id: 'POL-NARIN-003', label: 'Secure Future Plan', status: 'ACTIVE' },
     ]);
     const active = await app.inject({
       method: 'GET',

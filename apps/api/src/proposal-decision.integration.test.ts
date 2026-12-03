@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { database } from './db.js';
+import { loadCorpus } from './load-corpus.js';
 
 const url = process.env.TEST_DATABASE_URL;
 const integration = url ? describe : describe.skip;
@@ -69,8 +70,8 @@ integration('FR-11 PostgreSQL decision transaction', () => {
     return { requestId, proposalId };
   }
 
-  it('keeps one final decision and audit under concurrent attempts without changing policy', async () => {
-    const { proposalId } = await proposal();
+  it('keeps one final decision and audit through concurrent attempts and demo fixture reapplication', async () => {
+    const { requestId, proposalId } = await proposal();
     const before = await db.policy(customerId, policyId);
     const results = await Promise.all([
       db.decideProposal(customerId, policyId, proposalId, 'APPROVED', 1000),
@@ -96,16 +97,36 @@ integration('FR-11 PostgreSQL decision transaction', () => {
       kind: 'decided',
       proposal: { decidedAt: stored.decidedAt },
     });
-    const audit = await db.pool.query(
-      "SELECT metadata FROM audit_events WHERE action='proposal-decision' AND metadata->>'proposalId'=$1",
-      [proposalId],
-    );
-    expect(audit.rowCount).toBe(1);
-    expect(audit.rows[0].metadata).toMatchObject({
+    const decisionAudit = async () =>
+      (
+        await db.pool.query(
+          "SELECT * FROM audit_events WHERE action='proposal-decision' AND metadata->>'proposalId'=$1",
+          [proposalId],
+        )
+      ).rows;
+    const audit = await decisionAudit();
+    expect(audit).toHaveLength(1);
+    expect(audit[0].metadata).toMatchObject({
       policyId,
       proposalId,
       decision: stored.status,
     });
+    const request = await db.requestFor(customerId, policyId, requestId);
+    expect(request).toMatchObject({ id: requestId });
+
+    // Chore: Expand synthetic policy data, Reapplication.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await db.seed();
+      await loadCorpus(db.pool);
+    }
+
+    expect(await db.requestFor(customerId, policyId, requestId)).toEqual(
+      request,
+    );
+    expect(await db.proposalFor(customerId, policyId, proposalId)).toEqual(
+      stored,
+    );
+    expect(await decisionAudit()).toEqual(audit);
     expect(await db.policy(customerId, policyId)).toEqual(before);
   });
 

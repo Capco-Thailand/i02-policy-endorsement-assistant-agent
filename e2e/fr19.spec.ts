@@ -27,7 +27,10 @@ for (const width of [1280, 320]) {
     await expect(history).toBeVisible();
     await history.focus();
     await expect(history).toBeFocused();
-    await expect(page.locator('.policy-status.active')).toContainText('Active');
+    await expect(page.locator('.policy-status.active')).toHaveText([
+      'Active',
+      'Active',
+    ]);
     await expect(page.locator('.policy-status.expired')).toContainText(
       'Expired',
     );

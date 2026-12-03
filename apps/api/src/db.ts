@@ -71,6 +71,7 @@ export function database(url = process.env.DATABASE_URL) {
             '2025-01-01',
             '2035-12-31',
             'MONTHLY',
+            1000000,
             [
               ['Arisa K.', 60],
               ['Decha K.', 40],
@@ -84,6 +85,7 @@ export function database(url = process.env.DATABASE_URL) {
             '2024-06-01',
             '2034-05-31',
             'ANNUAL',
+            750000,
             [['Pim S.', 100]],
           ],
           [
@@ -94,7 +96,19 @@ export function database(url = process.env.DATABASE_URL) {
             '2015-01-01',
             '2025-01-01',
             'ANNUAL',
+            500000,
             [['Arisa K.', 100]],
+          ],
+          [
+            'POL-NARIN-003',
+            'CUS-001',
+            'Secure Future Plan',
+            'ACTIVE',
+            '2026-01-01',
+            '2035-12-31',
+            'ANNUAL',
+            750000,
+            [['Kanya R.', 100]],
           ],
         ] as const;
         for (const [
@@ -105,6 +119,7 @@ export function database(url = process.env.DATABASE_URL) {
           start,
           end,
           frequency,
+          amount,
           beneficiaries,
         ] of fixed) {
           await client.query(
@@ -122,12 +137,6 @@ export function database(url = process.env.DATABASE_URL) {
             name: label,
             version: 'v1',
           };
-          const amount =
-            id === 'POL-NARIN-001'
-              ? 1000000
-              : id === 'POL-MALI-001'
-                ? 750000
-                : 500000;
           const coverages = [
             {
               id: 'coverage.life',

@@ -39,6 +39,7 @@ const expectedProducts: Record<string, string> = {
   'POL-NARIN-001': 'FAMILY_PROTECTION',
   'POL-MALI-001': 'SECURE_FUTURE',
   'POL-NARIN-002': 'CLASSIC_LIFE',
+  'POL-NARIN-003': 'SECURE_FUTURE',
 };
 
 const expectedIds = (policyId: string, prefix: 'coverage' | 'exclusions') => [
