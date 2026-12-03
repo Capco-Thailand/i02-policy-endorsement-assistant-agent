@@ -89,6 +89,25 @@ for (const width of [1280, 320] as const) {
       page.getByRole('heading', { name: 'Sign in to view your policies' }),
     ).toBeVisible();
     await captureFr16(page, testInfo, 'sign-in', width);
+    // Render the two policies in the reviewed FR-16 visual reference.
+    await page.route('**/api/policies', (route) =>
+      route.fulfill({
+        json: {
+          policies: [
+            {
+              id: 'POL-NARIN-001',
+              label: 'Family Protection Plan',
+              status: 'ACTIVE',
+            },
+            {
+              id: 'POL-NARIN-002',
+              label: 'Classic Life Plan',
+              status: 'EXPIRED',
+            },
+          ],
+        },
+      }),
+    );
     await page.getByLabel('Account ID').fill('narin');
     await page.getByLabel('Password').fill('NarinDemo123!');
     await page.getByRole('button', { name: 'Sign in' }).click();

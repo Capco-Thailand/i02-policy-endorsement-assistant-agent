@@ -87,13 +87,14 @@ integration('FR-04 PostgreSQL evidence boundary', () => {
       FROM policies p JOIN policy_document_selection x ON x.policy_id=p.id
       JOIN policy_documents d ON d.id=x.document_id
       JOIN policy_sections s ON s.document_id=d.id GROUP BY p.id,d.product_id`);
-    expect(rows.rows).toHaveLength(3);
+    expect(rows.rows).toHaveLength(4);
     expect(
       Object.fromEntries(rows.rows.map((row) => [row.id, row.product_id])),
     ).toEqual({
       'POL-NARIN-001': 'FAMILY_PROTECTION',
       'POL-NARIN-002': 'CLASSIC_LIFE',
       'POL-MALI-001': 'SECURE_FUTURE',
+      'POL-NARIN-003': 'SECURE_FUTURE',
     });
     expect(
       rows.rows.every(
@@ -103,6 +104,21 @@ integration('FR-04 PostgreSQL evidence boundary', () => {
           row.vectors,
       ),
     ).toBe(true);
+    const detail = await app.inject({
+      method: 'GET',
+      url: '/api/policies/POL-NARIN-003',
+      headers: { cookie },
+    });
+    expect(detail.statusCode).toBe(200);
+    const confirmed = {
+      status: 'confirmed',
+      citation: { sourceId: 'POL-NARIN-003:v1', version: 'v1' },
+    };
+    expect(detail.json().policy.terms).toMatchObject({
+      product: confirmed,
+      coverages: [{ ...confirmed, value: { amount: 750000 } }],
+      exclusions: [confirmed],
+    });
   });
 
   it('rejects changed content for an existing immutable document version', async () => {

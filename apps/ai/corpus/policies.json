@@ -189,5 +189,61 @@
         "value": [{ "name": "Arisa K.", "allocationPercent": 100 }]
       }
     ]
+  },
+  {
+    "policyId": "POL-NARIN-003",
+    "productId": "SECURE_FUTURE",
+    "documentId": "POL-NARIN-003:v1",
+    "version": "v1",
+    "title": "Secure Future Plan synthetic policy",
+    "sections": [
+      {
+        "id": "product",
+        "concept": "product",
+        "excerpt": "Example Mutual (Synthetic) Life product Secure Future Plan version v1.",
+        "value": {
+          "insurer": "Example Mutual (Synthetic)",
+          "type": "Life",
+          "name": "Secure Future Plan",
+          "version": "v1"
+        }
+      },
+      {
+        "id": "coverage.life",
+        "concept": "coverage",
+        "excerpt": "Life benefit: THB 750,000.",
+        "value": { "name": "Life benefit", "amount": 750000, "currency": "THB" }
+      },
+      {
+        "id": "exclusions.life",
+        "concept": "exclusions",
+        "excerpt": "The life benefit does not cover death caused by intentional self-injury.",
+        "value": "The life benefit does not cover death caused by intentional self-injury."
+      },
+      {
+        "id": "status",
+        "concept": "status",
+        "excerpt": "This Secure Future Plan is active.",
+        "value": "ACTIVE"
+      },
+      {
+        "id": "dates",
+        "concept": "dates",
+        "excerpt": "Protection begins on 2026-01-01 and ends on 2035-12-31.",
+        "value": { "effectiveDate": "2026-01-01", "expiryDate": "2035-12-31" }
+      },
+      {
+        "id": "payment",
+        "concept": "payment",
+        "excerpt": "Premiums are paid annually.",
+        "value": "ANNUAL"
+      },
+      {
+        "id": "beneficiaries",
+        "concept": "beneficiaries",
+        "excerpt": "Kanya R. receives 100% of the benefit.",
+        "value": [{ "name": "Kanya R.", "allocationPercent": 100 }]
+      }
+    ]
   }
 ]

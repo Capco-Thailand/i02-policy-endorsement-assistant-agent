@@ -9,6 +9,7 @@ async function signIn(
   await page.getByLabel('Account ID').fill(accountId);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/policies$/);
   await expect(
     page.getByRole('heading', { name: 'Your policies' }),
   ).toBeVisible();
