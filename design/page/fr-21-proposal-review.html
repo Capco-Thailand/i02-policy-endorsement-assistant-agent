@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FR-21 proposal preview · Policy Endorsement Assistant</title>
+    <link rel="stylesheet" href="fr-21.css" />
+    <script src="fr-21.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="site-header__inner">
+        <span class="brand-mark" aria-hidden="true">PE</span>
+        <span class="brand-name">Policy Endorsement Assistant</span>
+      </div>
+    </header>
+    <main class="fr17-shell" data-screen="proposal">
+      <p>
+        <a id="proposal-back" href="fr-15-policy-detail.html"
+          >← Back to policy</a
+        >
+      </p>
+      <p id="proposal-state" class="proposal-state">Pending your decision</p>
+      <h1>Review your proposed change</h1>
+      <p id="proposal-identity" class="fr17-lead">
+        Family Protection Plan · POL-NARIN-001 · PRP-0421
+      </p>
+      <p class="fr17-boundary">
+        This is a synthetic proposal. Approval records your decision in history.
+        Policy terms and coverage stay unchanged.
+      </p>
+
+      <section
+        id="proposal-outcome"
+        class="fr17-state"
+        aria-labelledby="outcome-title"
+        hidden
+      >
+        <h2 id="outcome-title"></h2>
+        <p id="outcome-description"></p>
+        <a id="outcome-link" href="fr-21-proposal-review.html" hidden></a>
+      </section>
+
+      <section class="fr17-panel" aria-labelledby="comparison-title">
+        <h2 id="comparison-title">What would change and cost?</h2>
+        <div class="comparison-source">
+          <p id="source-label">Latest approved proposal</p>
+          <a id="source-link" href="?state=approved"
+            >View approved proposal PRP-0408</a
+          >
+        </div>
+        <p class="quote-summary" id="cost-difference">
+          THB 1,080.00 more per year
+        </p>
+        <dl class="comparison">
+          <div class="comparison-row">
+            <dt>Payment frequency</dt>
+            <dd>
+              <span data-baseline-label>Comparison value</span
+              ><strong id="baseline-frequency">Annual</strong>
+            </dd>
+            <dd>
+              <span>Proposed</span
+              ><strong id="proposed-frequency">Monthly</strong>
+            </dd>
+          </div>
+          <div class="comparison-row">
+            <dt>Premium per installment</dt>
+            <dd>
+              <span data-baseline-label>Comparison value</span
+              ><strong id="baseline-premium">THB 13,500.00 per year</strong>
+            </dd>
+            <dd>
+              <span>Proposed</span
+              ><strong id="proposed-premium">THB 1,215.00 per month</strong>
+            </dd>
+          </div>
+          <div class="comparison-row">
+            <dt>Annualized scheduled total</dt>
+            <dd>
+              <span data-baseline-label>Comparison value</span
+              ><strong id="baseline-total">THB 13,500.00</strong>
+            </dd>
+            <dd>
+              <span>Proposed</span
+              ><strong id="proposed-total">THB 14,580.00</strong>
+            </dd>
+          </div>
+          <div class="comparison-row">
+            <dt>Requested effective date</dt>
+            <dd class="date-value" id="proposal-date">1 February 2027</dd>
+          </div>
+        </dl>
+        <p class="fr17-source">
+          <a href="fr-17-eligibility.html"
+            >View the assessment and cited evidence pattern</a
+          >
+        </p>
+      </section>
+
+      <section
+        id="pending-actions"
+        class="fr17-panel"
+        aria-labelledby="decision-title"
+      >
+        <h2 id="decision-title">Your decision</h2>
+        <p>Review the comparison before recording your decision.</p>
+        <div class="proposal-actions">
+          <button class="fr17-action" type="button" disabled>
+            Approve proposal
+          </button>
+          <button class="fr17-action secondary" type="button" disabled>
+            Reject proposal
+          </button>
+        </div>
+        <p>
+          <a id="replace-link" href="fr-21-request.html?state=replace"
+            >Start a new request to replace this proposal</a
+          >
+        </p>
+        <p class="fr17-source">
+          Decision controls are disabled in this preview.
+        </p>
+      </section>
+
+      <section
+        id="replacement-actions"
+        class="fr17-panel"
+        aria-labelledby="replacement-title"
+        hidden
+      >
+        <h2 id="replacement-title">Confirm replacement</h2>
+        <p>
+          <a href="fr-21-proposal-review.html">Pending proposal PRP-0421</a>
+          requested 1 February 2027. Replacing it closes it for decision and
+          opens the new proposal for your approval or rejection.
+        </p>
+        <div class="proposal-actions">
+          <a id="confirm-replacement" class="fr17-action" href="?state=saved"
+            >Replace pending proposal</a
+          >
+          <a class="fr17-action secondary" href="fr-21-proposal-review.html"
+            >Keep pending proposal</a
+          >
+        </div>
+      </section>
+
+      <nav class="fr17-preview" aria-label="Mockup states">
+        <span>Preview states</span>
+        <a href="fr-21-proposal-review.html">Pending proposal</a>
+        <a href="?state=preview&amp;date=2027-03-01">Replacement preview</a>
+        <a href="?state=replaced&amp;replacementDate=2027-03-01">Replaced</a>
+        <a href="?state=stale">Stale comparison</a>
+        <a href="?state=save-failed">Save failed</a>
+        <a href="fr-21-request.html">Request preview</a>
+        <a href="index.html">All mockups</a>
+      </nav>
+    </main>
+  </body>
+</html>
