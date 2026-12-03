@@ -7,7 +7,7 @@ import {
   randomUUID,
 } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 import { Value } from '@sinclair/typebox/value';
 import type { Customer, Policy } from './auth/data.js';
 import {
@@ -18,14 +18,58 @@ import { SESSION_LIFETIME_MS } from './auth/session.js';
 import { ENCODER_VERSION } from '../../ai/retrieval.js';
 import { RULE_ENCODER_VERSION } from '../../ai/rule-retrieval.js';
 import type { ChangeType, RuleSource } from './rules.js';
+import {
+  WorkflowConflict,
+  type LinkedProposal,
+} from './endorsement/comparison.js';
 
 const digest = (token: string) =>
   createHash('sha256').update(token).digest('hex');
+type CheckProposal = (payload: unknown, client: PoolClient) => Promise<void>;
+
 export function database(url = process.env.DATABASE_URL) {
   if (!url) throw new Error('DATABASE_URL is required');
   const pool = new Pool({ connectionString: url });
+  async function policyTransaction<T>(
+    customerId: string,
+    policyId: string,
+    action: (client: PoolClient) => Promise<T>,
+  ): Promise<T | undefined> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const policy = await client.query(
+        'SELECT 1 FROM policies WHERE customer_id=$1 AND id=$2 FOR UPDATE',
+        [customerId, policyId],
+      );
+      const result = policy.rowCount ? await action(client) : undefined;
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async function insertAudit(
+    client: PoolClient,
+    actor: string,
+    action: string,
+    at: number,
+    metadata: Record<string, unknown>,
+  ) {
+    const result = await client.query<{ id: string }>(
+      'INSERT INTO audit_events(actor_id,action,at,metadata) VALUES ($1,$2,$3,$4) RETURNING id',
+      [actor, action, new Date(at), JSON.stringify(metadata)],
+    );
+    return result.rows[0].id;
+  }
+
   return {
     pool,
+    policyTransaction,
     async ready() {
       await pool.query('SELECT 1');
     },
@@ -40,6 +84,7 @@ export function database(url = process.env.DATABASE_URL) {
         '004_policy_terms.sql',
         '005_proposals.sql',
         '006_proposal_decisions.sql',
+        '007_repeat_endorsements.sql',
       ]) {
         const sql = await readFile(
           fileURLToPath(new URL(`../sql/${filename}`, import.meta.url)),
@@ -278,8 +323,8 @@ export function database(url = process.env.DATABASE_URL) {
         client.release();
       }
     },
-    async policies(customerId: string): Promise<Policy[]> {
-      const result = await pool.query(
+    async policies(customerId: string, client?: PoolClient): Promise<Policy[]> {
+      const result = await (client ?? pool).query(
         `SELECT p.*, to_char(p.effective_date, 'YYYY-MM-DD') AS effective_date_text, to_char(p.expiry_date, 'YYYY-MM-DD') AS expiry_date_text, COALESCE(json_agg(json_build_object('name',b.name,'allocationPercent',b.allocation_percent) ORDER BY b.position) FILTER (WHERE b.name IS NOT NULL),'[]') AS beneficiaries FROM policies p LEFT JOIN beneficiaries b ON b.policy_id=p.id WHERE p.customer_id=$1 GROUP BY p.id ORDER BY p.id`,
         [customerId],
       );
@@ -288,11 +333,14 @@ export function database(url = process.env.DATABASE_URL) {
     async policy(
       customerId: string,
       policyId: string,
+      client?: PoolClient,
     ): Promise<Policy | undefined> {
-      return (await this.policies(customerId)).find((p) => p.id === policyId);
+      return (await this.policies(customerId, client)).find(
+        (p) => p.id === policyId,
+      );
     },
-    async evidenceDocument(policyId: string) {
-      const result = await pool.query(
+    async evidenceDocument(policyId: string, client?: PoolClient) {
+      const result = await (client ?? pool).query(
         `SELECT d.id, d.product_id, d.version, d.title, d.encoder_version, d.facts_snapshot,
           COALESCE(json_agg(json_build_object('sectionId',s.section_id,'concept',s.concept,'value',s.fact_value,'excerpt',s.excerpt,'encoderVersion',s.encoder_version) ORDER BY s.section_id)
           FILTER (WHERE s.section_id IS NOT NULL),'[]') AS sections
@@ -429,6 +477,38 @@ export function database(url = process.env.DATABASE_URL) {
       );
       return result.rows[0]?.payload;
     },
+    async requestReplacement(
+      customerId: string,
+      policyId: string,
+      requestId: string,
+    ) {
+      const result = await pool.query<{ replacement_for: string | null }>(
+        'SELECT replacement_for FROM endorsement_requests WHERE id=$1 AND requester_id=$2 AND policy_id=$3',
+        [requestId, customerId, policyId],
+      );
+      return result.rows[0]?.replacement_for ?? undefined;
+    },
+    async linkedProposals(
+      customerId: string,
+      policyId: string,
+      status: 'APPROVED' | 'PENDING_APPROVAL',
+      client?: PoolClient,
+    ) {
+      const result = await (client ?? pool).query<LinkedProposal>(
+        `SELECT p.id, p.policy_id, p.requester_id, p.request_id, p.payload,
+                  (extract(epoch FROM p.decided_at) * 1000000)::bigint::text AS decision_time,
+                  p.approval_order, req.change_type AS request_change_type,
+                  req.created_at AS request_created_at, req.payload AS request_payload
+           FROM endorsement_proposals p
+           JOIN policies pol ON pol.id=p.policy_id AND pol.customer_id=p.requester_id
+           LEFT JOIN endorsement_requests req ON req.id=p.request_id
+             AND req.requester_id=p.requester_id AND req.policy_id=p.policy_id
+           WHERE p.requester_id=$1 AND p.policy_id=$2 AND p.status=$3
+           ORDER BY p.decided_at DESC NULLS FIRST, p.approval_order DESC NULLS LAST, p.id DESC`,
+        [customerId, policyId, status],
+      );
+      return result.rows;
+    },
     async approvedHistory(customerId: string) {
       const result = await pool.query(
         `SELECT p.id AS proposal_id, p.policy_id, p.request_id, p.decided_at, p.payload,
@@ -469,170 +549,226 @@ export function database(url = process.env.DATABASE_URL) {
         policyId: string;
         status: string;
         createdAt: string;
-        [key: string]: unknown;
+        citations: unknown;
+        impact: { status: string; quote?: { ratingVersion: string } };
       },
       now: number,
+      check?: CheckProposal,
     ) {
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
-        const inserted = await client.query(
-          'INSERT INTO endorsement_proposals(id,request_id,requester_id,policy_id,status,payload,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (request_id) DO NOTHING RETURNING payload',
-          [
-            proposal.id,
-            proposal.requestId,
-            proposal.requesterId,
-            proposal.policyId,
-            proposal.status,
-            JSON.stringify(proposal),
-            proposal.createdAt,
-          ],
-        );
-        if (inserted.rowCount)
+      return policyTransaction(
+        proposal.requesterId,
+        proposal.policyId,
+        async (client) => {
+          const existing = await client.query(
+            'SELECT payload FROM endorsement_proposals WHERE requester_id=$1 AND policy_id=$2 AND request_id=$3',
+            [proposal.requesterId, proposal.policyId, proposal.requestId],
+          );
+          if (existing.rowCount) return existing.rows[0].payload as unknown;
+          await check?.(proposal, client);
           await client.query(
-            'INSERT INTO audit_events(actor_id,action,at,metadata) VALUES ($1,$2,$3,$4)',
+            'INSERT INTO endorsement_proposals(id,request_id,requester_id,policy_id,status,payload,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)',
             [
+              proposal.id,
+              proposal.requestId,
               proposal.requesterId,
-              'proposal-create',
-              new Date(now),
-              JSON.stringify({
-                requestId: proposal.requestId,
-                policyId: proposal.policyId,
-                proposalId: proposal.id,
-                outcome: 'CAN_PROCEED',
-                citations: proposal.citations,
-                calculationStatus: (proposal.impact as { status: string })
-                  .status,
-                ratingVersion: (
-                  proposal.impact as { quote?: { ratingVersion?: string } }
-                ).quote?.ratingVersion,
-                status: proposal.status,
-              }),
+              proposal.policyId,
+              proposal.status,
+              JSON.stringify(proposal),
+              proposal.createdAt,
             ],
           );
-        const result = inserted.rowCount
-          ? inserted
-          : await client.query(
-              'SELECT payload FROM endorsement_proposals WHERE request_id=$1',
-              [proposal.requestId],
-            );
-        await client.query('COMMIT');
-        return result.rows[0].payload as unknown;
-      } catch (error) {
-        await client.query('ROLLBACK');
-        throw error;
-      } finally {
-        client.release();
-      }
+          await insertAudit(
+            client,
+            proposal.requesterId,
+            'proposal-create',
+            now,
+            {
+              requestId: proposal.requestId,
+              policyId: proposal.policyId,
+              proposalId: proposal.id,
+              outcome: 'CAN_PROCEED',
+              citations: proposal.citations,
+              calculationStatus: proposal.impact.status,
+              ratingVersion: proposal.impact.quote?.ratingVersion,
+              status: proposal.status,
+            },
+          );
+          return proposal;
+        },
+      );
     },
     async presentProposal(
       customerId: string,
       policyId: string,
       proposalId: string,
-      now: number,
+      now: () => number,
+      check?: CheckProposal,
     ): Promise<unknown | undefined> {
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
-        const result = await client.query(
-          "UPDATE endorsement_proposals SET status='PENDING_APPROVAL', payload=jsonb_set(payload,'{status}','\"PENDING_APPROVAL\"') WHERE requester_id=$1 AND policy_id=$2 AND id=$3 AND status='DRAFT' RETURNING payload",
+      return policyTransaction(customerId, policyId, async (client) => {
+        const selected = await client.query(
+          'SELECT status, payload FROM endorsement_proposals WHERE requester_id=$1 AND policy_id=$2 AND id=$3',
           [customerId, policyId, proposalId],
         );
-        if (result.rowCount)
-          await client.query(
-            'INSERT INTO audit_events(actor_id,action,at,metadata) VALUES ($1,$2,$3,$4)',
-            [
-              customerId,
-              'proposal-present',
-              new Date(now),
-              JSON.stringify({
-                requestId: result.rows[0].payload.requestId,
-                policyId,
-                proposalId,
-                status: 'PENDING_APPROVAL',
-                citations: result.rows[0].payload.citations,
-                calculationStatus: result.rows[0].payload.impact.status,
-                ratingVersion:
-                  result.rows[0].payload.impact.quote?.ratingVersion,
-              }),
-            ],
-          );
-        const selected = result.rowCount
-          ? result
-          : await client.query(
-              'SELECT payload FROM endorsement_proposals WHERE requester_id=$1 AND policy_id=$2 AND id=$3',
-              [customerId, policyId, proposalId],
-            );
-        await client.query('COMMIT');
-        return selected.rows[0]?.payload;
-      } catch (error) {
-        await client.query('ROLLBACK');
-        throw error;
-      } finally {
-        client.release();
-      }
+        const row = selected.rows[0];
+        if (!row || row.status !== 'DRAFT') return row?.payload;
+        await check?.(row.payload, client);
+        const result = await client.query(
+          "UPDATE endorsement_proposals SET status='PENDING_APPROVAL', payload=jsonb_set(payload,'{status}', '\"PENDING_APPROVAL\"') WHERE id=$1 RETURNING payload",
+          [proposalId],
+        );
+        const payload = result.rows[0].payload;
+        await insertAudit(client, customerId, 'proposal-present', now(), {
+          requestId: payload.requestId,
+          policyId,
+          proposalId,
+          status: 'PENDING_APPROVAL',
+          citations: payload.citations,
+          calculationStatus: payload.impact.status,
+          ratingVersion: payload.impact.quote?.ratingVersion,
+        });
+        return payload;
+      });
+    },
+    async replaceProposal(
+      customerId: string,
+      policyId: string,
+      previewId: string,
+      now: () => number,
+      check: CheckProposal,
+    ): Promise<unknown | undefined> {
+      return policyTransaction(customerId, policyId, async (client) => {
+        const selected = await client.query(
+          'SELECT status, payload FROM endorsement_proposals WHERE requester_id=$1 AND policy_id=$2 AND id=$3',
+          [customerId, policyId, previewId],
+        );
+        const row = selected.rows[0];
+        if (!row) return;
+        const target = row.payload?.replacesProposalId;
+        if (typeof target !== 'string')
+          throw new WorkflowConflict('REPLACEMENT_CONFLICT');
+        const linked = await client.query(
+          'SELECT status, payload FROM endorsement_proposals WHERE requester_id=$1 AND policy_id=$2 AND id=$3',
+          [customerId, policyId, target],
+        );
+        const old = linked.rows[0];
+        if (
+          old?.status === 'REPLACED' &&
+          old.payload.replacementProposalId === previewId
+        )
+          // Restore the confirmation response from the proposal's immutable fields.
+          return {
+            ...row.payload,
+            status: 'PENDING_APPROVAL',
+            decidedAt: undefined,
+            replacedAt: undefined,
+            replacementProposalId: undefined,
+          };
+        if (
+          row.status !== 'REPLACEMENT_PREVIEW' ||
+          old?.status !== 'PENDING_APPROVAL'
+        )
+          throw new WorkflowConflict('REPLACEMENT_CONFLICT', {
+            proposalId: old?.payload.replacementProposalId ?? target,
+          });
+        await check(row.payload, client);
+        const transitionTime = now();
+        const replacedAt = new Date(transitionTime).toISOString();
+        await client.query(
+          "UPDATE endorsement_proposals SET status='REPLACED', payload=payload || $2::jsonb WHERE id=$1",
+          [
+            target,
+            JSON.stringify({
+              status: 'REPLACED',
+              replacementProposalId: previewId,
+              replacedAt,
+            }),
+          ],
+        );
+        const result = await client.query(
+          "UPDATE endorsement_proposals SET status='PENDING_APPROVAL', payload=jsonb_set(payload,'{status}', '\"PENDING_APPROVAL\"') WHERE id=$1 RETURNING payload",
+          [previewId],
+        );
+        await insertAudit(
+          client,
+          customerId,
+          'proposal-replacement',
+          transitionTime,
+          {
+            policyId,
+            proposalId: target,
+            replacementProposalId: previewId,
+            requestId: old.payload.requestId,
+            replacementRequestId: row.payload.requestId,
+            replacedAt,
+            citations: row.payload.citations,
+          },
+        );
+        return result.rows[0].payload;
+      });
     },
     async decideProposal(
       customerId: string,
       policyId: string,
       proposalId: string,
       decision: 'APPROVED' | 'REJECTED',
-      now: number,
+      now: () => number,
+      check?: CheckProposal,
     ) {
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
-        const selected = await client.query(
-          'SELECT status, payload FROM endorsement_proposals WHERE requester_id=$1 AND policy_id=$2 AND id=$3 FOR UPDATE',
-          [customerId, policyId, proposalId],
-        );
-        const row = selected.rows[0];
-        if (!row) {
-          await client.query('COMMIT');
-          return { kind: 'not-found' as const };
-        }
-        if (row.status === 'DRAFT') {
-          await client.query('COMMIT');
-          return { kind: 'not-presented' as const };
-        }
-        if (row.status === 'APPROVED' || row.status === 'REJECTED') {
-          await client.query('COMMIT');
-          return row.status === decision
-            ? { kind: 'decided' as const, proposal: row.payload as unknown }
-            : { kind: 'conflict' as const };
-        }
-        const decidedAt = new Date(now).toISOString();
-        const updated = await client.query(
-          "UPDATE endorsement_proposals SET status=$4, decided_at=$5, payload=jsonb_set(jsonb_set(payload,'{status}',to_jsonb($4::text)),'{decidedAt}',to_jsonb($6::text)) WHERE requester_id=$1 AND policy_id=$2 AND id=$3 AND status='PENDING_APPROVAL' RETURNING payload",
-          [customerId, policyId, proposalId, decision, decidedAt, decidedAt],
-        );
-        if (!updated.rowCount) throw new Error('DECISION_UPDATE_FAILED');
-        await client.query(
-          'INSERT INTO audit_events(actor_id,action,at,metadata) VALUES ($1,$2,$3,$4)',
-          [
+      const result = await policyTransaction(
+        customerId,
+        policyId,
+        async (client) => {
+          const selected = await client.query(
+            'SELECT status, payload FROM endorsement_proposals WHERE requester_id=$1 AND policy_id=$2 AND id=$3',
+            [customerId, policyId, proposalId],
+          );
+          const row = selected.rows[0];
+          if (!row) return { kind: 'not-found' as const };
+          if (row.status === 'DRAFT' || row.status === 'REPLACEMENT_PREVIEW')
+            return { kind: 'not-presented' as const };
+          if (row.status !== 'PENDING_APPROVAL') {
+            return row.status === decision
+              ? { kind: 'decided' as const, proposal: row.payload as unknown }
+              : {
+                  kind: 'conflict' as const,
+                  replacementProposalId: row.payload.replacementProposalId as
+                    | string
+                    | undefined,
+                };
+          }
+          await check?.(row.payload, client);
+          const transitionTime = now();
+          const decidedAt = new Date(transitionTime).toISOString();
+          const order = await insertAudit(
+            client,
             customerId,
             'proposal-decision',
-            decidedAt,
-            JSON.stringify({
+            transitionTime,
+            {
               proposalId,
               requestId: row.payload.requestId,
               policyId,
               decision,
               decidedAt,
-            }),
-          ],
-        );
-        await client.query('COMMIT');
-        return {
-          kind: 'decided' as const,
-          proposal: updated.rows[0].payload as unknown,
-        };
-      } catch (error) {
-        await client.query('ROLLBACK');
-        throw error;
-      } finally {
-        client.release();
-      }
+            },
+          );
+          const updated = await client.query(
+            'UPDATE endorsement_proposals SET status=$2, decided_at=$3, approval_order=$4, payload=payload || $5::jsonb WHERE id=$1 RETURNING payload',
+            [
+              proposalId,
+              decision,
+              decidedAt,
+              decision === 'APPROVED' ? order : null,
+              JSON.stringify({ status: decision, decidedAt }),
+            ],
+          );
+          return {
+            kind: 'decided' as const,
+            proposal: updated.rows[0].payload as unknown,
+          };
+        },
+      );
+      return result ?? { kind: 'not-found' as const };
     },
     async audit(
       actorId: string,
@@ -645,12 +781,15 @@ export function database(url = process.env.DATABASE_URL) {
         [actorId, action, new Date(now), JSON.stringify(metadata)],
       );
     },
-    async saveRequest(record: RequestRecord, now: number) {
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
-        await client.query(
-          'INSERT INTO endorsement_requests VALUES ($1,$2,$3,$4,$5,$6)',
+    async saveRequest(
+      record: RequestRecord,
+      now: number,
+      replacementFor?: string,
+      client?: PoolClient,
+    ) {
+      const insert = async (connection: PoolClient) => {
+        await connection.query(
+          'INSERT INTO endorsement_requests(id,requester_id,policy_id,created_at,change_type,payload,replacement_for) VALUES ($1,$2,$3,$4,$5,$6,$7)',
           [
             record.id,
             record.requesterId,
@@ -658,28 +797,32 @@ export function database(url = process.env.DATABASE_URL) {
             record.createdAt,
             record.changeType,
             JSON.stringify(record),
+            replacementFor ?? null,
           ],
         );
-        await client.query(
-          'INSERT INTO audit_events(actor_id,action,at,metadata) VALUES ($1,$2,$3,$4)',
-          [
-            record.requesterId,
-            'request-create',
-            new Date(now),
-            JSON.stringify({
-              requestId: record.id,
-              policyId: record.policyId,
-              changeType: record.changeType,
-            }),
-          ],
+        await insertAudit(
+          connection,
+          record.requesterId,
+          'request-create',
+          now,
+          {
+            requestId: record.id,
+            policyId: record.policyId,
+            changeType: record.changeType,
+          },
         );
-        await client.query('COMMIT');
-      } catch (error) {
-        await client.query('ROLLBACK');
-        throw error;
-      } finally {
-        client.release();
+        return true;
+      };
+      if (client) {
+        await insert(client);
+        return;
       }
+      const inserted = await policyTransaction(
+        record.requesterId,
+        record.policyId,
+        insert,
+      );
+      if (!inserted) throw new Error('REQUEST_POLICY_NOT_FOUND');
     },
   };
 }

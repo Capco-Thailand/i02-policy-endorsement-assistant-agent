@@ -1,6 +1,7 @@
 import Link from 'next/link';
-import type { PolicyDetail } from '../lib/api';
+import type { Comparison, PolicyDetail } from '../lib/api';
 import { routes } from '../lib/routes';
+import { comparisonValue } from './ComparisonSource';
 
 type ChangeType =
   | 'BENEFICIARY'
@@ -11,23 +12,30 @@ type ChangeType =
 export function CurrentContext({
   policy,
   changeType,
+  comparison,
 }: {
   policy: PolicyDetail;
   changeType: ChangeType;
+  comparison: Comparison;
 }) {
   const coverage = policy.terms?.coverages.find(
     (item) => item.id === 'coverage.accidental-death',
   );
+  const beneficiaries =
+    comparison.value.changeType === 'BENEFICIARY'
+      ? comparison.value.beneficiaries
+      : [];
   return (
     <section
       className="request-context"
       aria-labelledby="current-policy-heading"
     >
       <h2 id="current-policy-heading">Current policy</h2>
+      <p>Original policy value</p>
       {changeType === 'BENEFICIARY' &&
-        (policy.beneficiaries.length ? (
+        (beneficiaries.length ? (
           <ul className="request-current-beneficiaries">
-            {policy.beneficiaries.map((item) => (
+            {beneficiaries.map((item) => (
               <li key={item.name}>
                 {item.name} · {item.allocationPercent}%
               </li>
@@ -36,9 +44,8 @@ export function CurrentContext({
         ) : (
           <p>No beneficiaries are recorded for this policy.</p>
         ))}
-      {changeType === 'ADDRESS' && <p>Not available in this policy record.</p>}
-      {changeType === 'PAYMENT_FREQUENCY' && (
-        <p>{policy.paymentFrequency === 'MONTHLY' ? 'Monthly' : 'Annual'}</p>
+      {(changeType === 'ADDRESS' || changeType === 'PAYMENT_FREQUENCY') && (
+        <p>{comparisonValue(comparison.value)}</p>
       )}
       {changeType === 'ACCIDENTAL_DEATH_RIDER' && (
         <>

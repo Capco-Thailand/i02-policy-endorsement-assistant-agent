@@ -1,5 +1,7 @@
 import { Type, type Static } from '@sinclair/typebox';
 
+export const RIDER_BENEFIT_ON_ADD_BAHT = 250_000;
+
 export const FrequencySchema = Type.Union([
   Type.Literal('ANNUAL'),
   Type.Literal('SEMI_ANNUAL'),
@@ -7,6 +9,14 @@ export const FrequencySchema = Type.Union([
   Type.Literal('MONTHLY'),
 ]);
 const Amount = Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
+const RatingValues = Type.Object(
+  {
+    paymentFrequency: FrequencySchema,
+    lifeBenefitBaht: Amount,
+    riderBenefitBaht: Amount,
+  },
+  { additionalProperties: false },
+);
 export const QuoteInputSchema = Type.Object(
   {
     contractVersion: Type.Literal('v1'),
@@ -34,14 +44,8 @@ export const QuoteInputSchema = Type.Object(
         { additionalProperties: false },
       ),
     ]),
-    current: Type.Object(
-      {
-        paymentFrequency: FrequencySchema,
-        lifeBenefitBaht: Amount,
-        riderBenefitBaht: Amount,
-      },
-      { additionalProperties: false },
-    ),
+    current: RatingValues,
+    comparison: Type.Optional(RatingValues),
   },
   { additionalProperties: false },
 );

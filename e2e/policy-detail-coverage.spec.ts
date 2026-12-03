@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 const api = `http://localhost:${process.env.E2E_API_PORT ?? 3000}`;
 async function signIn(

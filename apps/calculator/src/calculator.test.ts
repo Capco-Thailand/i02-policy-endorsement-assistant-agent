@@ -54,6 +54,25 @@ describe('FR-09 synthetic calculator', () => {
     expect(calculate(current)).toEqual(quote);
   });
 
+  it('FR-21 quotes monthly from an approved annual comparison and checks the original fixture', () => {
+    const repeat = {
+      ...current,
+      change: {
+        type: 'PAYMENT_FREQUENCY',
+        paymentFrequency: 'MONTHLY',
+      } as const,
+      comparison: { ...current.current, paymentFrequency: 'ANNUAL' as const },
+    };
+    expect(calculate(repeat)).toMatchObject({
+      before: { frequency: 'ANNUAL', premiumPerInstallmentSatang: 1_350_000 },
+      after: { frequency: 'MONTHLY', premiumPerInstallmentSatang: 121_500 },
+      difference: { annualizedScheduledTotalSatang: 108_000 },
+    });
+    expect(() => calculate({ ...repeat, current: repeat.comparison })).toThrow(
+      'FIXTURE_UNAVAILABLE',
+    );
+  });
+
   it.each([
     ['ANNUAL', 1_350_000, 1],
     ['SEMI_ANNUAL', 688_500, 2],

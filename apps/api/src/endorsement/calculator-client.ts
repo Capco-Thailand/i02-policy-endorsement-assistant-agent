@@ -33,12 +33,13 @@ export function validQuote(
     quote.ratingVersion !== input.ratingVersion
   )
     return false;
+  const comparison = input.comparison ?? input.current;
   const before = quote.before;
   const after = quote.after;
   if (
-    before.frequency !== input.current.paymentFrequency ||
-    before.lifeBenefitBaht !== input.current.lifeBenefitBaht ||
-    before.riderBenefitBaht !== input.current.riderBenefitBaht ||
+    before.frequency !== comparison.paymentFrequency ||
+    before.lifeBenefitBaht !== comparison.lifeBenefitBaht ||
+    before.riderBenefitBaht !== comparison.riderBenefitBaht ||
     before.annualizedScheduledTotalSatang !==
       before.premiumPerInstallmentSatang * before.installmentsPerYear ||
     after.annualizedScheduledTotalSatang !==

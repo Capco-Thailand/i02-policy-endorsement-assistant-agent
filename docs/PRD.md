@@ -1,6 +1,6 @@
 # PRD — I02 Life Insurance Policy Endorsement Assistant
 
-**Version:** 1.9 | **Date:** 2026-11-25 | **Status:** MVP
+**Version:** 1.10 | **Date:** 2026-12-03 | **Status:** MVP
 
 This PRD states the business outcome, product scope, cross-feature rules, and success measures. Detailed behavior and acceptance criteria live in [implementation tickets](tickets/) and [backlog tickets](backlog/). GitHub Issues track discussion and delivery status; [ticket workflow](TICKETING.md) explains how the records connect. Architecture decisions live in [ADR.md](ADR.md).
 
@@ -25,6 +25,9 @@ Customers use individual synthetic demo accounts. A customer can view and reques
 ### Customer UI redesign
 
 The [customer UI redesign initiative](../_bmad-output/initiative-customer-ui-redesign/initiative-customer-ui-redesign.md) improves data presentation and layout across the existing journey. [FR-15](tickets/fr-15-redesign-policy-detail-and-proposal-review.md) establishes policy-detail and proposal-review reference patterns; [FR-16](tickets/fr-16-redesign-sign-in-and-policy-list.md), [FR-17](tickets/fr-17-redesign-request-and-eligibility.md), and [FR-18](tickets/fr-18-redesign-decision-history.md) apply them to the remaining screens. These presentation changes do not add endorsement types, change eligibility or pricing, issue coverage, or update policy records.
+
+### Repeat endorsement requests
+[FR-21](tickets/fr-21-repeat-endorsement-requests.md) uses the latest verified customer approval in the same policy and change category as the comparison for a repeat request. Customers can replace a pending proposal after reviewing a fresh assessment and any applicable quote. Each approval retains its history entry and original comparison. Policy terms and coverage remain unchanged.
 
 ## 2. Customer journey
 

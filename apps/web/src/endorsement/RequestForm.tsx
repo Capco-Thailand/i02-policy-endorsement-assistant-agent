@@ -7,15 +7,33 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { StatusBadge } from '../components/StatusBadge';
-import type { RequestBody } from '../lib/api';
-import { useCreateRequest, usePolicy } from '../lib/queries';
+import {
+  WorkflowConflict,
+  type ChangeType,
+  type Comparison,
+  type RequestBody,
+  type RequestResult,
+} from '../lib/api';
+import {
+  queryKeys,
+  useCreateRequest,
+  usePolicy,
+  useRequestContext,
+} from '../lib/queries';
 import { routes } from '../lib/routes';
 import { FocusHeading } from '../policies/FocusHeading';
 import { EligibilityCheck } from './EligibilityCheck';
 import { CurrentContext } from './CurrentContext';
+import { ComparisonSource } from './ComparisonSource';
 import { RecordedRequest } from './RecordedRequest';
+import { RequestWorkflowOutcome } from './RequestWorkflowOutcome';
 
-type ChangeType = RequestBody['changeType'];
+type Replacement = { proposalId: string; changeType: ChangeType };
+type PrefilledReplacement = Replacement & {
+  prefill: RequestResult['request'];
+  comparison: Comparison;
+  refreshing: boolean;
+};
 type Row = { id: number; name: string; allocationPercent: string };
 const validDate = (value: string) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -25,31 +43,194 @@ const validDate = (value: string) => {
   );
 };
 
-export function RequestForm({ policyId }: { policyId: string }) {
+export function RequestForm({
+  policyId,
+  replacement,
+}: {
+  policyId: string;
+  replacement?: Replacement;
+}) {
+  return replacement ? (
+    <ReplacementRequest
+      key={replacement.proposalId}
+      policyId={policyId}
+      replacement={replacement}
+    />
+  ) : (
+    <RequestEditor policyId={policyId} />
+  );
+}
+
+function ReplacementRequest({
+  policyId,
+  replacement,
+}: {
+  policyId: string;
+  replacement: Replacement;
+}) {
+  const { proposalId, changeType } = replacement;
+  const context = useRequestContext(policyId, changeType, proposalId);
+  const client = useQueryClient();
+  const router = useRouter();
+  const contextError = context.error?.message;
+  useEffect(() => {
+    if (contextError === 'UNAUTHORIZED') {
+      client.clear();
+      router.replace(`${routes.signIn}?ended=1`);
+    }
+  }, [contextError, client, router]);
+  if (contextError === 'UNAUTHORIZED') return null;
+  if (context.data?.status === 'AVAILABLE' && context.data.prefill) {
+    return (
+      <RequestEditor
+        policyId={policyId}
+        replacement={{
+          ...replacement,
+          prefill: context.data.prefill,
+          comparison: context.data.comparison,
+          refreshing: context.isFetching,
+        }}
+      />
+    );
+  }
+  const pendingPath = routes.proposal(policyId, proposalId);
+  return (
+    <>
+      <Link className="policy-back" href={pendingPath}>
+        Back to proposal {proposalId}
+      </Link>
+      <FocusHeading>Start a new request to replace this proposal</FocusHeading>
+      {context.isPending && <p role="status">Checking the pending proposal…</p>}
+      {context.isError && (
+        <section role="alert">
+          <p>
+            {contextError === 'POLICY_EXPIRED'
+              ? 'This policy is expired. Change requests are unavailable.'
+              : contextError === 'NOT_FOUND' ||
+                  contextError === 'REPLACEMENT_CONFLICT'
+                ? 'This proposal cannot be replaced. Open its review for the latest status.'
+                : 'Could not load this replacement request.'}
+          </p>
+          {contextError === 'API_UNAVAILABLE' && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void context.refetch()}
+            >
+              Try again
+            </Button>
+          )}
+        </section>
+      )}
+      {context.data?.status === 'MULTIPLE_PENDING' && (
+        <RequestWorkflowOutcome
+          policyId={policyId}
+          kind="MULTIPLE_PENDING"
+          proposalIds={context.data.proposalIds}
+        />
+      )}
+      {(context.data?.status === 'COMPARISON_UNAVAILABLE' ||
+        (context.data?.status === 'AVAILABLE' && !context.data.prefill)) && (
+        <RequestWorkflowOutcome
+          policyId={policyId}
+          kind="COMPARISON_UNAVAILABLE"
+        />
+      )}
+    </>
+  );
+}
+
+function RequestEditor({
+  policyId,
+  replacement,
+}: {
+  policyId: string;
+  replacement?: PrefilledReplacement;
+}) {
+  const prefill = replacement?.prefill;
   const query = usePolicy(policyId);
-  const mutation = useCreateRequest(policyId);
+  const mutation = useCreateRequest(policyId, replacement?.proposalId);
   const client = useQueryClient();
   const router = useRouter();
   const errorRef = useRef<HTMLParagraphElement>(null);
   const inFlight = useRef(false);
-  const nextRowId = useRef(1);
+  const nextRowId = useRef(
+    prefill?.changeType === 'BENEFICIARY' ? prefill.beneficiaries.length : 1,
+  );
   const [submitting, setSubmitting] = useState(false);
-  const [changeType, setChangeType] = useState<ChangeType | ''>('');
-  const [requestedEffectiveDate, setDate] = useState('');
-  const [correspondenceAddress, setAddress] = useState('');
+  const [changeType, setChangeType] = useState<ChangeType | ''>(
+    prefill?.changeType ?? '',
+  );
+  const [requestedEffectiveDate, setDate] = useState(
+    prefill?.requestedEffectiveDate ?? '',
+  );
+  const [correspondenceAddress, setAddress] = useState(
+    prefill?.changeType === 'ADDRESS' ? prefill.correspondenceAddress : '',
+  );
   const [paymentFrequency, setFrequency] = useState<
     'MONTHLY' | 'QUARTERLY' | 'SEMI_ANNUAL' | 'ANNUAL'
-  >('MONTHLY');
-  const [riderAction, setRiderAction] = useState<'ADD' | 'REMOVE'>('ADD');
-  const [beneficiaries, setBeneficiaries] = useState<Row[]>([
-    { id: 0, name: '', allocationPercent: '' },
-  ]);
+  >(
+    prefill?.changeType === 'PAYMENT_FREQUENCY'
+      ? prefill.paymentFrequency
+      : 'MONTHLY',
+  );
+  const [riderAction, setRiderAction] = useState<'ADD' | 'REMOVE'>(
+    prefill?.changeType === 'ACCIDENTAL_DEATH_RIDER'
+      ? prefill.riderAction
+      : 'ADD',
+  );
+  const [beneficiaries, setBeneficiaries] = useState<Row[]>(() =>
+    prefill?.changeType === 'BENEFICIARY'
+      ? prefill.beneficiaries.map((item, id) => ({
+          id,
+          name: item.name,
+          allocationPercent: String(item.allocationPercent),
+        }))
+      : [{ id: 0, name: '', allocationPercent: '' }],
+  );
+  const context = useRequestContext(policyId, replacement ? '' : changeType);
+  const comparison =
+    replacement?.comparison ??
+    (context.data?.status === 'AVAILABLE'
+      ? context.data.comparison
+      : undefined);
+  const [approvedMatch, setApprovedMatch] = useState<string>();
+  const [submitConflict, setSubmitConflict] = useState<WorkflowConflict>();
+  const pendingId =
+    !context.isFetching &&
+    !context.isError &&
+    context.data?.status === 'PENDING_PROPOSAL'
+      ? context.data.proposalId
+      : submitConflict?.message === 'PENDING_PROPOSAL'
+        ? submitConflict.proposalId
+        : undefined;
+  const multipleIds =
+    context.data?.status === 'MULTIPLE_PENDING'
+      ? context.data.proposalIds
+      : submitConflict?.message === 'MULTIPLE_PENDING'
+        ? submitConflict.proposalIds
+        : undefined;
+  const unavailable =
+    context.data?.status === 'COMPARISON_UNAVAILABLE' ||
+    submitConflict?.message === 'COMPARISON_UNAVAILABLE';
+  const canSubmit =
+    Boolean(comparison) &&
+    !replacement?.refreshing &&
+    !context.isFetching &&
+    !context.isError &&
+    !pendingId &&
+    !multipleIds &&
+    !unavailable;
   const [error, setError] = useState('');
   const [errorField, setErrorField] = useState('');
   const [expiredOnSubmit, setExpiredOnSubmit] = useState(false);
-  const [saved, setSaved] = useState<
-    Awaited<ReturnType<typeof mutation.mutateAsync>>['request'] | null
-  >(null);
+  const [saved, setSaved] = useState<RequestResult>();
+  const editRequest = () => {
+    setSaved(undefined);
+    void client.invalidateQueries({
+      queryKey: queryKeys.requestContexts(policyId),
+    });
+  };
   const allocationTotal = beneficiaries.reduce(
     (sum, item) => sum + (Number(item.allocationPercent) || 0),
     0,
@@ -74,19 +255,26 @@ export function RequestForm({ policyId }: { policyId: string }) {
           changeType === 'ACCIDENTAL_DEATH_RIDER');
 
   useEffect(() => {
-    if (query.error?.message === 'UNAUTHORIZED') {
+    if (
+      query.error?.message === 'UNAUTHORIZED' ||
+      context.error?.message === 'UNAUTHORIZED'
+    ) {
       client.clear();
       router.replace(`${routes.signIn}?ended=1`);
     }
-  }, [query.error, client, router]);
+  }, [query.error, context.error, client, router]);
+  useEffect(() => {
+    if (pendingId) router.replace(routes.proposal(policyId, pendingId));
+  }, [pendingId, policyId, router]);
   useEffect(() => {
     if (!error) return;
     if (errorField) document.getElementById(errorField)?.focus();
     else errorRef.current?.focus();
   }, [error, errorField]);
   useEffect(() => {
-    if (changeType) document.getElementById('change-fields-heading')?.focus();
-  }, [changeType]);
+    if (changeType && !replacement)
+      document.getElementById('change-fields-heading')?.focus();
+  }, [changeType, replacement]);
 
   if (query.isPending)
     return (
@@ -114,7 +302,11 @@ export function RequestForm({ policyId }: { policyId: string }) {
     );
   }
   const { policy } = query.data;
-  if (policy.status !== 'ACTIVE' || expiredOnSubmit)
+  if (
+    policy.status !== 'ACTIVE' ||
+    expiredOnSubmit ||
+    context.error?.message === 'POLICY_EXPIRED'
+  )
     return (
       <>
         <FocusHeading>Change request unavailable</FocusHeading>
@@ -132,9 +324,10 @@ export function RequestForm({ policyId }: { policyId: string }) {
     );
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (inFlight.current) return;
+    if (inFlight.current || !canSubmit || !comparison) return;
     setError('');
     setErrorField('');
+    setApprovedMatch(undefined);
     const fieldError = (field: string, message: string) => {
       setErrorField(field);
       setError(message);
@@ -199,9 +392,34 @@ export function RequestForm({ policyId }: { policyId: string }) {
     setSubmitting(true);
     try {
       const result = await mutation.mutateAsync(body);
-      setSaved(result.request);
+      setSaved(result);
     } catch (cause) {
       const code = cause instanceof Error ? cause.message : 'API_UNAVAILABLE';
+      if (
+        cause instanceof WorkflowConflict &&
+        cause.message === 'ALREADY_APPROVED'
+      ) {
+        setError('This value was already approved.');
+        setApprovedMatch(cause.proposalId);
+        return;
+      }
+      if (
+        cause instanceof WorkflowConflict &&
+        [
+          'PENDING_PROPOSAL',
+          'MULTIPLE_PENDING',
+          'COMPARISON_UNAVAILABLE',
+        ].includes(code)
+      ) {
+        setSubmitConflict(cause);
+        return;
+      }
+      if (code === 'REPLACEMENT_CONFLICT') {
+        setError(
+          'This proposal cannot be replaced. Open its review for the latest status.',
+        );
+        return;
+      }
       if (code === 'POLICY_EXPIRED') {
         setExpiredOnSubmit(true);
         return;
@@ -239,19 +457,28 @@ export function RequestForm({ policyId }: { policyId: string }) {
       setSubmitting(false);
     }
   };
+  const pendingPath =
+    replacement && routes.proposal(policyId, replacement.proposalId);
+  const backPath =
+    pendingPath ?? (saved ? routes.policies : routes.policy(policyId));
   return (
     <>
-      <Link
-        className="policy-back"
-        href={saved ? routes.policies : routes.policy(policyId)}
-      >
+      <Link className="policy-back" href={backPath}>
         <span aria-hidden="true">←</span>{' '}
-        {saved ? 'Back to policies' : 'Back to policy'}
+        {pendingPath
+          ? 'Back to pending proposal'
+          : saved
+            ? 'Back to policies'
+            : 'Back to policy'}
       </Link>
       {!saved && (
         <div className="policy-heading">
           <div>
-            <FocusHeading>Request a policy change</FocusHeading>
+            <FocusHeading>
+              {replacement
+                ? 'Start a new request to replace this proposal'
+                : 'Request a policy change'}
+            </FocusHeading>
             <p className="policy-id">
               {policy.label} · {policy.id}
             </p>
@@ -263,10 +490,16 @@ export function RequestForm({ policyId }: { policyId: string }) {
         <div className="request-recorded-page">
           <p className="request-eyebrow">Policy {policy.id} / Request</p>
           <section className="request-panel recorded-panel">
-            <RecordedRequest request={saved} policy={policy} />
+            <RecordedRequest
+              request={saved.request}
+              comparison={saved.comparison}
+              replacing={Boolean(replacement)}
+            />
             <EligibilityCheck
               policyId={policyId}
-              requestId={saved.id}
+              requestId={saved.request.id}
+              replacementFor={replacement?.proposalId}
+              onEditRequest={editRequest}
               compact
             />
           </section>
@@ -277,10 +510,21 @@ export function RequestForm({ policyId }: { policyId: string }) {
           onSubmit={(event) => void submit(event)}
           noValidate
         >
-          <h2>What would you like to change?</h2>
+          {replacement && pendingPath ? (
+            <p>
+              Prefilled from{' '}
+              <Link href={pendingPath}>
+                pending proposal {replacement.proposalId}
+              </Link>
+              . The proposal stays available until you confirm a replacement.
+            </p>
+          ) : (
+            <h2>What would you like to change?</h2>
+          )}
           <label htmlFor="change-type">Change type</label>
           <select
             id="change-type"
+            disabled={Boolean(replacement)}
             aria-describedby={
               errorField === 'change-type' ? 'change-type-error' : undefined
             }
@@ -289,6 +533,8 @@ export function RequestForm({ policyId }: { policyId: string }) {
               setChangeType(event.target.value as ChangeType | '');
               setError('');
               setErrorField('');
+              setApprovedMatch(undefined);
+              setSubmitConflict(undefined);
             }}
             required
           >
@@ -305,8 +551,52 @@ export function RequestForm({ policyId }: { policyId: string }) {
               {error}
             </p>
           )}
-          {changeType && (
-            <CurrentContext policy={policy} changeType={changeType} />
+          {pendingId && (
+            <RequestWorkflowOutcome
+              policyId={policyId}
+              kind="PENDING_PROPOSAL"
+              proposalIds={[pendingId]}
+            />
+          )}
+          {multipleIds && (
+            <RequestWorkflowOutcome
+              policyId={policyId}
+              kind="MULTIPLE_PENDING"
+              proposalIds={multipleIds}
+            />
+          )}
+          {unavailable && (
+            <RequestWorkflowOutcome
+              policyId={policyId}
+              kind="COMPARISON_UNAVAILABLE"
+            />
+          )}
+          {changeType && !replacement && context.isPending && (
+            <p role="status">Checking the comparison…</p>
+          )}
+          {changeType && context.isError && (
+            <div role="alert">
+              <p>Could not check the comparison. Try again.</p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void context.refetch()}
+              >
+                Try again
+              </Button>
+            </div>
+          )}
+          {comparison?.source.kind === 'APPROVED_PROPOSAL' ? (
+            <ComparisonSource policyId={policyId} comparison={comparison} />
+          ) : (
+            comparison &&
+            changeType && (
+              <CurrentContext
+                policy={policy}
+                changeType={changeType}
+                comparison={comparison}
+              />
+            )
           )}
           {changeType && (
             <h2 className="request-change-heading">Requested change</h2>
@@ -507,14 +797,29 @@ export function RequestForm({ policyId }: { policyId: string }) {
               className="request-error"
             >
               {error}
+              {approvedMatch && (
+                <>
+                  {' '}
+                  <Link
+                    className="request-alert-link"
+                    href={routes.proposal(policyId, approvedMatch)}
+                  >
+                    View approved proposal {approvedMatch}
+                  </Link>
+                </>
+              )}
             </p>
           )}
           {submitting && <p role="status">Recording request…</p>}
           <Button
             type="submit"
-            disabled={!ready || submitting || mutation.isPending}
+            disabled={!canSubmit || !ready || submitting || mutation.isPending}
           >
-            {submitting || mutation.isPending ? 'Recording…' : 'Record request'}
+            {submitting || mutation.isPending
+              ? 'Recording…'
+              : replacement
+                ? 'Record replacement request'
+                : 'Record request'}
           </Button>
         </form>
       )}

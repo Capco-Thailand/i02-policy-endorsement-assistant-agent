@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from './fixtures';
 
 async function capture(page: Page, info: TestInfo, name: string) {
   await info.attach(name, {

@@ -18,6 +18,13 @@ export type HistoryResult =
   paths['/api/history']['get']['responses'][200]['content']['application/json'];
 export type RequestBody =
   paths['/api/policies/{policyId}/requests']['post']['requestBody']['content']['application/json'];
+export type ChangeType = RequestBody['changeType'];
+export type RequestContext =
+  paths['/api/policies/{policyId}/requests/context']['get']['responses'][200]['content']['application/json'];
+export type Comparison = Extract<
+  RequestContext,
+  { status: 'AVAILABLE' }
+>['comparison'];
 export type RequestResult =
   paths['/api/policies/{policyId}/requests']['post']['responses'][200]['content']['application/json'];
 type PolicyResult =
@@ -28,9 +35,26 @@ type RulesQuery =
   paths['/api/policies/{policyId}/rules']['get']['parameters']['query'];
 export type RulesResult =
   paths['/api/policies/{policyId}/rules']['get']['responses'][200]['content']['application/json'];
+type WorkflowConflictBody =
+  paths['/api/policies/{policyId}/requests/context']['get']['responses'][409]['content']['application/json'];
+
+export class WorkflowConflict extends Error {
+  constructor(
+    message: string,
+    readonly proposalId?: string,
+    readonly proposalIds?: string[],
+  ) {
+    super(message);
+  }
+}
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(
+  path: string,
+  init?: RequestInit,
+  options?: { readProposalServiceError?: boolean },
+): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
     credentials: 'include',
@@ -50,8 +74,22 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       throw new Error(body.error ?? 'INVALID_REQUEST');
     }
     if (response.status === 409) {
-      const body = (await response.json()) as { error?: string };
-      throw new Error(body.error ?? 'POLICY_EXPIRED');
+      const body: WorkflowConflictBody = await response.json();
+      throw new WorkflowConflict(
+        body.error ?? 'POLICY_EXPIRED',
+        body.proposalId,
+        body.proposalIds,
+      );
+    }
+    if (response.status === 503 && options?.readProposalServiceError) {
+      const body: ProposalServiceError | undefined = await response
+        .json()
+        .catch(() => undefined);
+      if (
+        body?.error === 'CALCULATION_UNAVAILABLE' ||
+        body?.error === 'PROPOSAL_UNAVAILABLE'
+      )
+        throw new Error(body.error);
     }
     throw new Error('API_UNAVAILABLE');
   }
@@ -83,9 +121,25 @@ export const getRules = (
     `/api/policies/${encodeURIComponent(policyId)}/rules?changeType=${encodeURIComponent(changeType)}&requestedEffectiveDate=${encodeURIComponent(requestedEffectiveDate)}`,
   );
 
-export const createRequest = (policyId: string, body: RequestBody) =>
+export const getRequestContext = (
+  policyId: string,
+  changeType: ChangeType,
+  replacementFor?: string,
+) => {
+  const query = new URLSearchParams({ changeType });
+  if (replacementFor) query.set('replacementFor', replacementFor);
+  return request<RequestContext>(
+    `/api/policies/${encodeURIComponent(policyId)}/requests/context?${query}`,
+  );
+};
+
+export const createRequest = (
+  policyId: string,
+  body: RequestBody,
+  replacementFor?: string,
+) =>
   request<RequestResult>(
-    `/api/policies/${encodeURIComponent(policyId)}/requests`,
+    `/api/policies/${encodeURIComponent(policyId)}/requests${replacementFor ? '?' + new URLSearchParams({ replacementFor }) : ''}`,
     { method: 'POST', body: JSON.stringify(body) },
   );
 
@@ -97,15 +151,25 @@ export const checkEligibility = (policyId: string, requestId: string) =>
     { method: 'POST' },
   );
 export type Proposal =
+  paths['/api/policies/{policyId}/requests/{requestId}/proposal']['post']['responses'][200]['content']['application/json'];
+export type ProposalDetail =
   paths['/api/policies/{policyId}/proposals/{proposalId}']['get']['responses'][200]['content']['application/json'];
+type ProposalServiceError =
+  paths['/api/policies/{policyId}/requests/{requestId}/proposal']['post']['responses'][503]['content']['application/json'];
 export const prepareProposal = (policyId: string, requestId: string) =>
   request<Proposal>(
     `/api/policies/${encodeURIComponent(policyId)}/requests/${encodeURIComponent(requestId)}/proposal`,
     { method: 'POST' },
+    { readProposalServiceError: true },
   );
 export const getProposal = (policyId: string, proposalId: string) =>
-  request<Proposal>(
+  request<ProposalDetail>(
     `/api/policies/${encodeURIComponent(policyId)}/proposals/${encodeURIComponent(proposalId)}`,
+  );
+export const confirmReplacement = (policyId: string, proposalId: string) =>
+  request<Proposal>(
+    `/api/policies/${encodeURIComponent(policyId)}/proposals/${encodeURIComponent(proposalId)}/replacement`,
+    { method: 'POST' },
   );
 export type Decision =
   paths['/api/policies/{policyId}/proposals/{proposalId}/decision']['post']['requestBody']['content']['application/json']['decision'];

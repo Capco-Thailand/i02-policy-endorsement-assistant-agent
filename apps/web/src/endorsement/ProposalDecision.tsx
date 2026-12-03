@@ -5,9 +5,17 @@ type Props = {
   onDecide: (decision: 'APPROVED' | 'REJECTED') => void;
   isPending: boolean;
   isError: boolean;
+  approvalBlocked?: boolean;
+  showBoundary?: boolean;
 };
 
-export function ProposalDecision({ onDecide, isPending, isError }: Props) {
+export function ProposalDecision({
+  onDecide,
+  isPending,
+  isError,
+  approvalBlocked = false,
+  showBoundary = true,
+}: Props) {
   const [confirming, setConfirming] = useState(false);
   const rejectButton = useRef<HTMLButtonElement>(null);
   const restoreRejectFocus = useRef(false);
@@ -34,10 +42,12 @@ export function ProposalDecision({ onDecide, isPending, isError }: Props) {
       aria-labelledby="decision-heading"
     >
       <h2 id="decision-heading">Your decision</h2>
-      <p>
-        Approval records your decision only. Your policy and coverage stay
-        unchanged.
-      </p>
+      {showBoundary && (
+        <p>
+          Approval records your decision only. Your policy and coverage stay
+          unchanged.
+        </p>
+      )}
       {isError && (
         <p role="alert">Your decision was not recorded. Try again.</p>
       )}
@@ -49,7 +59,7 @@ export function ProposalDecision({ onDecide, isPending, isError }: Props) {
       <div className="proposal-decision-actions" inert={confirming}>
         <Button
           type="button"
-          disabled={isPending}
+          disabled={isPending || approvalBlocked}
           onClick={() => onDecide('APPROVED')}
         >
           Approve proposal

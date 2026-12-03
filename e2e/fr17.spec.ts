@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 async function openRequest(page: Page, width = 1280) {
   await page.setViewportSize({ width, height: 800 });
