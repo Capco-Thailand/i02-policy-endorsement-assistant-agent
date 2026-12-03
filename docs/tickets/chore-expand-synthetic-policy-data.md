@@ -1,7 +1,7 @@
 # [Chore] Expand synthetic policy data in Neon
 **Title:** [Story] Add an active synthetic policy to the demo account
 **Labels:** `type:story`, `role:dev`
-**GitHub Issue:** Pending ticket/UX PR merge
+**GitHub Issue:** https://github.com/Capco-Thailand/i02-policy-endorsement-assistant-agent/issues/185
 **Product context:** [PRD](../PRD.md)
 **Risk:** Medium. Incomplete fixtures could make the policy visible but unusable for endorsements.
 
