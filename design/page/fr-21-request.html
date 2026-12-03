@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FR-21 request preview · Policy Endorsement Assistant</title>
+    <link rel="stylesheet" href="fr-21.css" />
+    <script src="fr-21.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="site-header__inner">
+        <span class="brand-mark" aria-hidden="true">PE</span>
+        <span class="brand-name">Policy Endorsement Assistant</span>
+      </div>
+    </header>
+    <main class="fr17-shell" data-screen="request">
+      <p>
+        <a id="request-back" href="fr-15-policy-detail.html"
+          >← Back to policy</a
+        >
+      </p>
+      <h1 id="page-title">Request a payment frequency change</h1>
+      <p class="fr17-lead">Family Protection Plan · POL-NARIN-001 · Active</p>
+      <p class="fr17-boundary">
+        This is a synthetic request. Approval records your decision in history.
+        Policy terms and coverage stay unchanged.
+      </p>
+
+      <section
+        id="unavailable"
+        class="fr17-state"
+        aria-labelledby="unavailable-title"
+        hidden
+      >
+        <h2 id="unavailable-title">Comparison unavailable</h2>
+        <p>
+          An earlier approval may affect this comparison. Its details could not
+          be verified. You can review the decision in change history.
+        </p>
+        <a href="fr-18-history.html">Open change history</a>
+      </section>
+      <section
+        id="multiple"
+        class="fr17-panel"
+        aria-labelledby="multiple-title"
+        hidden
+      >
+        <h2 id="multiple-title">
+          Two payment frequency proposals await your decision
+        </h2>
+        <p>
+          Review the pending proposals before starting another payment frequency
+          request.
+        </p>
+        <ul>
+          <li>
+            <a href="fr-21-proposal-review.html?state=multiple"
+              >PRP-0421 · Monthly · 1 February 2027</a
+            >
+          </li>
+          <li>
+            <a href="fr-21-proposal-review.html?state=older"
+              >PRP-0417 · Monthly · 15 February 2027</a
+            >
+          </li>
+        </ul>
+      </section>
+
+      <form
+        id="request-form"
+        class="fr17-panel"
+        method="get"
+        action="fr-21-proposal-review.html"
+      >
+        <h2>Payment frequency</h2>
+        <p id="replacement-context" hidden>
+          Prefilled from
+          <a href="fr-21-proposal-review.html">pending proposal PRP-0421</a>. It
+          stays available for decision until you confirm the replacement.
+        </p>
+        <div class="comparison-source">
+          <p id="source-label">Latest approved proposal</p>
+          <strong id="source-value">Annual</strong>
+          <a id="source-link" href="fr-21-proposal-review.html?state=approved"
+            >View approved proposal PRP-0408</a
+          >
+        </div>
+        <input type="hidden" id="next-state" name="state" value="repeat" />
+        <div class="fr17-field">
+          <label for="frequency">Requested payment frequency</label>
+          <select
+            id="frequency"
+            name="frequency"
+            aria-describedby="frequency-error"
+          >
+            <option value="monthly">Monthly</option>
+            <option value="annual">Annual</option>
+          </select>
+          <p id="frequency-error" class="fr17-error" tabindex="-1" hidden>
+            This value was already approved.
+            <a href="fr-21-proposal-review.html?state=approved"
+              >View approved proposal PRP-0408</a
+            >.
+          </p>
+        </div>
+        <div class="fr17-field">
+          <label for="effective-date">Requested effective date</label>
+          <input
+            id="effective-date"
+            name="date"
+            type="date"
+            value="2027-02-01"
+            required
+          />
+        </div>
+        <button id="request-action" class="fr17-action" type="submit">
+          Check eligibility and review proposal
+        </button>
+      </form>
+
+      <nav class="fr17-preview" aria-label="Mockup states">
+        <span>Preview states</span>
+        <a href="fr-21-request.html">Repeat request</a>
+        <a href="?state=original">Original policy value</a>
+        <a href="?state=replace">Prefilled replacement</a>
+        <a href="?state=unavailable">Comparison unavailable</a>
+        <a href="?state=multiple">Multiple pending proposals</a>
+        <a href="index.html">All mockups</a>
+      </nav>
+    </main>
+  </body>
+</html>

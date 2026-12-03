@@ -1,0 +1,80 @@
+@import url('fr-17-redesign.css');
+
+.fr17-shell a:not(.fr17-action) {
+  text-underline-offset: 0.16em;
+}
+
+.comparison-source {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 14px 16px;
+  background: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.comparison-source p,
+.comparison-row dd {
+  margin: 0;
+}
+
+.comparison-source p,
+.comparison-row dd span {
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: var(--muted-foreground);
+}
+
+.proposal-state {
+  display: inline-block;
+  margin: 0 0 10px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--muted);
+  font-weight: 700;
+}
+
+.quote-summary {
+  margin: 20px 0 12px;
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.comparison-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+.comparison-row dt {
+  font-weight: 700;
+}
+
+.comparison-row dd span {
+  display: block;
+}
+
+.proposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.proposal-actions .fr17-action {
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .comparison-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .proposal-actions {
+    flex-direction: column;
+  }
+}
