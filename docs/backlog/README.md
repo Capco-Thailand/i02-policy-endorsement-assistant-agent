@@ -25,3 +25,4 @@ This is the implementation order for the [product scope in the PRD](../PRD.md). 
 | 18 | FR-18 Redesign Decision History | [Ticket](../tickets/fr-18-redesign-decision-history.md) | Selected; approved-only history UX accepted, ticket/UX handoff pending |
 | 19 | FR-19 Refine Customer UI | [Ticket](../tickets/fr-19-refine-customer-ui.md) | Selected; ticket/UX PR and Issue pending |
 | 20 | FR-20 Fix History Data Fetch | [Ticket](../tickets/fr-20-fix-history-data-fetch.md) | Selected; ticket/UX PR, Issue, and reproduction pending |
+| — | Expand synthetic policy data in Neon | [Ticket](../tickets/chore-expand-synthetic-policy-data.md) | Selected independently of FR-21 |
