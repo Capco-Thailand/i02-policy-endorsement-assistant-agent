@@ -1,5 +1,7 @@
 import Fastify from 'fastify';
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import type { PoolClient } from 'pg';
 import {
   RequestBody,
   RequestRecordSchema,
@@ -13,6 +15,15 @@ import cors from '@fastify/cors';
 import swagger from '@fastify/swagger';
 import { Type, type Static, type TSchema } from '@sinclair/typebox';
 import { database } from './db.js';
+import {
+  ChangeTypeSchema,
+  ComparisonSchema,
+  linkedRequest,
+  matchesApprovedValue,
+  resolveComparison,
+  WorkflowConflict,
+  type Comparison,
+} from './endorsement/comparison.js';
 import { mayDecideProposal, ownsPolicy } from './auth/guards.js';
 import { COOKIE_NAME, SESSION_LIFETIME_MS } from './auth/session.js';
 import { encodeQuery, ENCODER_VERSION } from '../../ai/retrieval.js';
@@ -31,6 +42,7 @@ import {
 import { policyTerms } from './policy-terms.js';
 import type { Policy } from './auth/data.js';
 import {
+  QuoteInputSchema,
   QuoteSchema,
   type QuoteContract,
   type QuoteInputContract,
@@ -42,6 +54,34 @@ import {
 } from './endorsement/calculator-client.js';
 
 const ErrorSchema = Type.Object({ error: Type.String() });
+const WorkflowErrorSchema = Type.Object({
+  error: Type.String(),
+  proposalId: Type.Optional(Type.String()),
+  proposalIds: Type.Optional(Type.Array(Type.String())),
+});
+const ReplacementQuery = Type.Object({
+  replacementFor: Type.Optional(Type.String({ minLength: 1 })),
+});
+const RequestContextQuery = Type.Composite([
+  ReplacementQuery,
+  Type.Object({ changeType: ChangeTypeSchema }),
+]);
+const RequestContextSchema = Type.Union([
+  Type.Object({
+    status: Type.Literal('AVAILABLE'),
+    comparison: ComparisonSchema,
+    prefill: Type.Optional(RequestRecordSchema),
+  }),
+  Type.Object({
+    status: Type.Literal('PENDING_PROPOSAL'),
+    proposalId: Type.String(),
+  }),
+  Type.Object({
+    status: Type.Literal('MULTIPLE_PENDING'),
+    proposalIds: Type.Array(Type.String()),
+  }),
+  Type.Object({ status: Type.Literal('COMPARISON_UNAVAILABLE') }),
+]);
 const ActorSchema = Type.Object({
   id: Type.String(),
   accountId: Type.String(),
@@ -175,7 +215,12 @@ const ProposalSchema = Type.Object({
     Type.Literal('PENDING_APPROVAL'),
     Type.Literal('APPROVED'),
     Type.Literal('REJECTED'),
+    Type.Literal('REPLACEMENT_PREVIEW'),
+    Type.Literal('REPLACED'),
   ]),
+  replacesProposalId: Type.Optional(Type.String()),
+  replacementProposalId: Type.Optional(Type.String()),
+  replacedAt: Type.Optional(Type.String()),
   decidedAt: Type.Optional(Type.String()),
   binding: Type.Literal(false),
   createdAt: Type.String(),
@@ -201,9 +246,22 @@ const ProposalSchema = Type.Object({
       }),
     ),
   }),
+  comparison: Type.Optional(ComparisonSchema),
   citations: EligibilityResultSchema.properties.citations,
   impact: QuoteResultSchema,
 });
+const LegacyProposalSchema = Type.Object({
+  id: Type.String(),
+  requestId: Type.String(),
+  requesterId: Type.String(),
+  policyId: Type.String(),
+  status: Type.Literal('APPROVED'),
+  detailStatus: Type.Literal('INCOMPLETE'),
+  decidedAt: Type.Optional(Type.String()),
+  requestedChange: Type.Optional(RequestRecordSchema),
+  binding: Type.Literal(false),
+});
+const ProposalDetailSchema = Type.Union([ProposalSchema, LegacyProposalSchema]);
 const ProposalParams = Type.Object({
   policyId: Type.String(),
   proposalId: Type.String(),
@@ -425,16 +483,21 @@ export async function buildApp(options: AppOptions = {}) {
       sourceVersions: 'sourceVersions' in rules ? rules.sourceVersions : [],
     };
   };
-  const calculateImpact = async (
+  const ratingInput = async (
     policy: Policy,
     checked: RequestRecord,
-  ): Promise<QuoteContract> => {
+    comparison: Comparison,
+    client?: PoolClient,
+  ): Promise<QuoteInputContract> => {
     if (
       checked.changeType === 'ADDRESS' ||
       checked.changeType === 'BENEFICIARY'
     )
       throw new Error('CALCULATION_NOT_REQUIRED');
-    const document = await evidenceStore.evidenceDocument(policy.id);
+    const document =
+      evidenceStore === db
+        ? await db.evidenceDocument(policy.id, client)
+        : await evidenceStore.evidenceDocument(policy.id);
     const terms = policyTerms(policy, document);
     const life = terms.coverages.find((item) => item.id === 'coverage.life');
     const rider = terms.coverages.find(
@@ -476,10 +539,148 @@ export async function buildApp(options: AppOptions = {}) {
           rider?.status === 'confirmed' && rider.value ? rider.value.amount : 0,
       },
     };
+    if (comparison.source.kind === 'APPROVED_PROPOSAL') {
+      const value = comparison.value;
+      input.comparison = {
+        ...input.current,
+        ...(value.changeType === 'PAYMENT_FREQUENCY'
+          ? { paymentFrequency: value.paymentFrequency }
+          : {}),
+        ...(value.changeType === 'ACCIDENTAL_DEATH_RIDER'
+          ? { riderBenefitBaht: value.riderBenefitBaht }
+          : {}),
+      };
+    }
+    return input;
+  };
+  const calculateImpact = async (
+    input: QuoteInputContract,
+  ): Promise<QuoteContract> => {
     const quote = await calculateQuote(input);
     if (!validQuote(input, quote))
       throw new Error('INVALID_CALCULATOR_RESPONSE');
     return quote;
+  };
+  const activeForRequest = (policy: Policy, at = now()) =>
+    policy.status === 'ACTIVE' &&
+    policy.expiryDate >= new Date(at).toISOString().slice(0, 10);
+  const pendingFor = async (
+    policy: Policy,
+    changeType: RequestInput['changeType'],
+    client?: PoolClient,
+  ) =>
+    (
+      await db.linkedProposals(
+        policy.customerId,
+        policy.id,
+        'PENDING_APPROVAL',
+        client,
+      )
+    ).filter((row) => row.request_change_type === changeType);
+  const checkPending = async (
+    policy: Policy,
+    changeType: RequestInput['changeType'],
+    target?: string,
+    client?: PoolClient,
+  ) => {
+    const pending = await pendingFor(policy, changeType, client);
+    if (pending.length > 1)
+      throw new WorkflowConflict('MULTIPLE_PENDING', {
+        proposalIds: pending.map(({ id }) => id),
+      });
+    if (target && pending[0]?.id !== target)
+      throw new WorkflowConflict('REPLACEMENT_CONFLICT');
+    if (!target && pending[0])
+      throw new WorkflowConflict('PENDING_PROPOSAL', {
+        proposalId: pending[0].id,
+      });
+    if (target) {
+      const prefill = linkedRequest(pending[0]);
+      if (!prefill) throw new WorkflowConflict('COMPARISON_UNAVAILABLE');
+      return prefill;
+    }
+  };
+  const comparisonFor = async (
+    policy: Policy,
+    changeType: RequestInput['changeType'],
+    client?: PoolClient,
+  ) =>
+    resolveComparison(
+      policy,
+      changeType,
+      await db.linkedProposals(
+        policy.customerId,
+        policy.id,
+        'APPROVED',
+        client,
+      ),
+    );
+  const approveSnapshot = async (
+    policy: Policy,
+    raw: unknown,
+    client: PoolClient,
+  ) => {
+    if (!Value.Check(ProposalSchema, raw))
+      throw new WorkflowConflict('STALE_COMPARISON');
+    if (!activeForRequest(policy)) throw new WorkflowConflict('POLICY_EXPIRED');
+    const request = raw.requestedChange as RequestRecord;
+    const stale = new WorkflowConflict('STALE_COMPARISON', {
+      proposalId: raw.id,
+    });
+    if (validateEligibilityRequest(policy, request)) throw stale;
+    const comparison = await comparisonFor(policy, request.changeType, client);
+    if (!comparison) throw stale;
+    if (raw.comparison) {
+      if (!isDeepStrictEqual(raw.comparison, comparison)) throw stale;
+    } else {
+      const value = comparison.value;
+      if (
+        comparison.source.kind !== 'ORIGINAL_POLICY' ||
+        (value.changeType === 'BENEFICIARY' &&
+          !isDeepStrictEqual(value.beneficiaries, raw.current.beneficiaries)) ||
+        (value.changeType === 'PAYMENT_FREQUENCY' &&
+          value.paymentFrequency !== raw.current.paymentFrequency)
+      )
+        throw stale;
+    }
+    if (
+      request.changeType === 'ADDRESS' ||
+      request.changeType === 'BENEFICIARY'
+    )
+      return;
+    if (raw.impact.status !== 'CALCULATED') throw stale;
+    let input: QuoteInputContract;
+    try {
+      input = await ratingInput(policy, request, comparison, client);
+    } catch {
+      throw stale;
+    }
+    if (!validQuote(input, raw.impact.quote)) throw stale;
+    if (
+      'quoteInput' in raw &&
+      (!Value.Check(QuoteInputSchema, raw.quoteInput) ||
+        !isDeepStrictEqual(raw.quoteInput, input))
+    )
+      throw stale;
+    if (raw.comparison && !('quoteInput' in raw)) throw stale;
+  };
+  const checkPreview = async (
+    actorId: string,
+    policyId: string,
+    raw: unknown,
+    client: PoolClient,
+  ) => {
+    const policy = await db.policy(actorId, policyId, client);
+    if (!policy || !Value.Check(ProposalSchema, raw))
+      throw new WorkflowConflict('REPLACEMENT_CONFLICT');
+    if (!activeForRequest(policy)) throw new WorkflowConflict('POLICY_EXPIRED');
+    await checkPending(
+      policy,
+      raw.requestedChange.changeType,
+      raw.replacesProposalId,
+      client,
+    );
+    await approveSnapshot(policy, raw, client);
   };
   const cookieOptions = {
     path: '/api',
@@ -740,18 +941,72 @@ export async function buildApp(options: AppOptions = {}) {
       }
     },
   );
-  app.post<{ Params: Params; Body: RequestInput }>(
+  app.get<{ Params: Params; Querystring: Static<typeof RequestContextQuery> }>(
+    '/api/policies/:policyId/requests/context',
+    {
+      schema: {
+        params: PolicyParams,
+        querystring: RequestContextQuery,
+        response: {
+          200: RequestContextSchema,
+          401: ErrorSchema,
+          404: ErrorSchema,
+          409: WorkflowErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const actor = (await actorFor(request))?.actor;
+      if (!actor) return reply.code(401).send(unauthorized);
+      const policy = await db.policy(actor.id, request.params.policyId);
+      if (!ownsPolicy(actor, policy))
+        return reply.code(404).send({ error: 'NOT_FOUND' });
+      if (!activeForRequest(policy))
+        return reply.code(409).send({ error: 'POLICY_EXPIRED' });
+      const { changeType, replacementFor } = request.query;
+      try {
+        const prefill = await checkPending(policy, changeType, replacementFor);
+        const comparison = await comparisonFor(policy, changeType);
+        if (!comparison) return { status: 'COMPARISON_UNAVAILABLE' };
+        return { status: 'AVAILABLE', comparison, prefill };
+      } catch (error) {
+        if (!(error instanceof WorkflowConflict)) throw error;
+        if (error.error === 'PENDING_PROPOSAL')
+          return {
+            status: 'PENDING_PROPOSAL',
+            proposalId: error.links.proposalId,
+          };
+        if (error.error === 'MULTIPLE_PENDING')
+          return {
+            status: 'MULTIPLE_PENDING',
+            proposalIds: error.links.proposalIds,
+          };
+        if (error.error === 'COMPARISON_UNAVAILABLE')
+          return { status: 'COMPARISON_UNAVAILABLE' };
+        return reply.code(409).send(error.response());
+      }
+    },
+  );
+  app.post<{
+    Params: Params;
+    Body: RequestInput;
+    Querystring: Static<typeof ReplacementQuery>;
+  }>(
     '/api/policies/:policyId/requests',
     {
       schema: {
         params: PolicyParams,
         body: RequestBody,
+        querystring: ReplacementQuery,
         response: {
-          200: Type.Object({ request: RequestRecordSchema }),
+          200: Type.Object({
+            request: RequestRecordSchema,
+            comparison: ComparisonSchema,
+          }),
           400: ErrorSchema,
           401: ErrorSchema,
           404: ErrorSchema,
-          409: ErrorSchema,
+          409: WorkflowErrorSchema,
         },
       },
       preValidation: async (request, reply) => {
@@ -766,7 +1021,7 @@ export async function buildApp(options: AppOptions = {}) {
           reply.code(404).send({ error: 'NOT_FOUND' });
           return;
         }
-        if (policy.status !== 'ACTIVE') {
+        if (!activeForRequest(policy)) {
           reply.code(409).send({ error: 'POLICY_EXPIRED' });
           return;
         }
@@ -832,15 +1087,50 @@ export async function buildApp(options: AppOptions = {}) {
       const session = await actorFor(request);
       const actor = session?.actor;
       if (!actor) return reply.code(401).send(unauthorized);
-      const saved: RequestRecord = {
-        ...body,
-        id: randomUUID(),
-        requesterId: actor.id,
-        policyId: request.params.policyId,
-        createdAt: new Date(now()).toISOString(),
-      };
-      await db.saveRequest(saved, now());
-      return { request: saved };
+      const policyId = request.params.policyId;
+      const { replacementFor } = request.query;
+      try {
+        const result = await db.policyTransaction(
+          actor.id,
+          policyId,
+          async (client) => {
+            const policy = await db.policy(actor.id, policyId, client);
+            if (!ownsPolicy(actor, policy)) return;
+            const at = now();
+            if (!activeForRequest(policy, at))
+              throw new WorkflowConflict('POLICY_EXPIRED');
+            await checkPending(policy, body.changeType, replacementFor, client);
+            const comparison = await comparisonFor(
+              policy,
+              body.changeType,
+              client,
+            );
+            if (!comparison)
+              throw new WorkflowConflict('COMPARISON_UNAVAILABLE');
+            if (
+              comparison.source.kind === 'APPROVED_PROPOSAL' &&
+              matchesApprovedValue(comparison, body)
+            )
+              throw new WorkflowConflict('ALREADY_APPROVED', {
+                proposalId: comparison.source.proposalId,
+              });
+            const saved: RequestRecord = {
+              ...body,
+              id: randomUUID(),
+              requesterId: actor.id,
+              policyId,
+              createdAt: new Date(at).toISOString(),
+            };
+            await db.saveRequest(saved, at, replacementFor, client);
+            return { request: saved, comparison };
+          },
+        );
+        return result ?? reply.code(404).send({ error: 'NOT_FOUND' });
+      } catch (error) {
+        if (error instanceof WorkflowConflict)
+          return reply.code(409).send(error.response());
+        throw error;
+      }
     },
   );
   app.post<{ Params: Static<typeof EligibilityParams> }>(
@@ -914,7 +1204,7 @@ export async function buildApp(options: AppOptions = {}) {
           200: ProposalSchema,
           401: ErrorSchema,
           404: ErrorSchema,
-          409: ErrorSchema,
+          409: WorkflowErrorSchema,
           503: ErrorSchema,
         },
       },
@@ -941,6 +1231,8 @@ export async function buildApp(options: AppOptions = {}) {
           return reply.code(409).send({ error: 'INVALID_REQUEST' });
         }
         const checked = saved as RequestRecord;
+        if (!activeForRequest(policy))
+          return reply.code(409).send({ error: 'POLICY_EXPIRED' });
         if (validateEligibilityRequest(policy, checked)) {
           await db.audit(actor.id, 'proposal-blocked', now(), {
             policyId: policy.id,
@@ -966,7 +1258,25 @@ export async function buildApp(options: AppOptions = {}) {
           checked.id,
         );
         if (existing) return existing;
+        const replacementFor = await db.requestReplacement(
+          actor.id,
+          policy.id,
+          checked.id,
+        );
+        await checkPending(policy, checked.changeType, replacementFor);
+        const comparison = await comparisonFor(policy, checked.changeType);
+        if (!comparison)
+          return reply.code(409).send({ error: 'COMPARISON_UNAVAILABLE' });
+        if (
+          comparison.source.kind === 'APPROVED_PROPOSAL' &&
+          matchesApprovedValue(comparison, checked)
+        )
+          return reply.code(409).send({
+            error: 'ALREADY_APPROVED',
+            proposalId: comparison.source.proposalId,
+          });
         let impact: Static<typeof QuoteResultSchema>;
+        let quoteInput: QuoteInputContract | undefined;
         if (
           checked.changeType === 'ADDRESS' ||
           checked.changeType === 'BENEFICIARY'
@@ -978,9 +1288,10 @@ export async function buildApp(options: AppOptions = {}) {
           };
         } else {
           try {
+            quoteInput = await ratingInput(policy, checked, comparison);
             impact = {
               status: 'CALCULATED',
-              quote: await calculateImpact(policy, checked),
+              quote: await calculateImpact(quoteInput),
             };
           } catch (error) {
             app.log.error({ err: error }, 'Proposal calculation failed');
@@ -1008,10 +1319,15 @@ export async function buildApp(options: AppOptions = {}) {
           requestId: checked.id,
           requesterId: actor.id,
           policyId: policy.id,
-          status: 'DRAFT' as const,
+          status: replacementFor
+            ? ('REPLACEMENT_PREVIEW' as const)
+            : ('DRAFT' as const),
+          replacesProposalId: replacementFor,
           binding: false as const,
           createdAt: new Date(now()).toISOString(),
           requestedChange: checked,
+          comparison,
+          quoteInput,
           current: {
             label: policy.label,
             status: policy.status,
@@ -1024,8 +1340,12 @@ export async function buildApp(options: AppOptions = {}) {
           citations: decision.citations,
           impact,
         };
-        return await db.saveProposal(proposal, now());
+        return await db.saveProposal(proposal, now(), (raw, client) =>
+          checkPreview(actor.id, policy.id, raw, client),
+        );
       } catch (error) {
+        if (error instanceof WorkflowConflict)
+          return reply.code(409).send(error.response());
         app.log.error({ err: error }, 'Proposal preparation failed');
         return reply.code(503).send({ error: 'PROPOSAL_UNAVAILABLE' });
       }
@@ -1037,9 +1357,10 @@ export async function buildApp(options: AppOptions = {}) {
       schema: {
         params: ProposalParams,
         response: {
-          200: ProposalSchema,
+          200: ProposalDetailSchema,
           401: ErrorSchema,
           404: ErrorSchema,
+          409: WorkflowErrorSchema,
           503: ErrorSchema,
         },
       },
@@ -1055,12 +1376,72 @@ export async function buildApp(options: AppOptions = {}) {
           actor.id,
           policy.id,
           request.params.proposalId,
-          now(),
+          now,
+          (raw, client) => checkPreview(actor.id, policy.id, raw, client),
         );
-        return proposal ?? reply.code(404).send({ error: 'NOT_FOUND' });
+        if (Value.Check(ProposalSchema, proposal)) return proposal;
+        if (proposal) {
+          const legacy = (
+            await db.linkedProposals(actor.id, policy.id, 'APPROVED')
+          ).find((row) => row.id === request.params.proposalId);
+          if (legacy)
+            return {
+              id: legacy.id,
+              requestId: legacy.request_id,
+              requesterId: legacy.requester_id,
+              policyId: legacy.policy_id,
+              status: 'APPROVED',
+              detailStatus: 'INCOMPLETE',
+              binding: false,
+              decidedAt: legacy.decision_time
+                ? new Date(
+                    Number(BigInt(legacy.decision_time) / 1000n),
+                  ).toISOString()
+                : undefined,
+              requestedChange: linkedRequest(legacy),
+            };
+        }
+        return reply.code(404).send({ error: 'NOT_FOUND' });
       } catch (error) {
+        if (error instanceof WorkflowConflict)
+          return reply.code(409).send(error.response());
         app.log.error({ err: error }, 'Proposal presentation failed');
         return reply.code(503).send({ error: 'PROPOSAL_UNAVAILABLE' });
+      }
+    },
+  );
+  app.post<{ Params: Static<typeof ProposalParams> }>(
+    '/api/policies/:policyId/proposals/:proposalId/replacement',
+    {
+      schema: {
+        params: ProposalParams,
+        response: {
+          200: ProposalSchema,
+          401: ErrorSchema,
+          404: ErrorSchema,
+          409: WorkflowErrorSchema,
+          503: ErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const actor = (await actorFor(request))?.actor;
+      if (!actor) return reply.code(401).send(unauthorized);
+      const { policyId, proposalId } = request.params;
+      try {
+        const result = await db.replaceProposal(
+          actor.id,
+          policyId,
+          proposalId,
+          now,
+          (raw, client) => checkPreview(actor.id, policyId, raw, client),
+        );
+        return result ?? reply.code(404).send({ error: 'NOT_FOUND' });
+      } catch (error) {
+        if (error instanceof WorkflowConflict)
+          return reply.code(409).send(error.response());
+        app.log.error({ err: error }, 'Proposal replacement failed');
+        return reply.code(503).send({ error: 'REPLACEMENT_UNAVAILABLE' });
       }
     },
   );
@@ -1077,7 +1458,7 @@ export async function buildApp(options: AppOptions = {}) {
           200: ProposalSchema,
           401: ErrorSchema,
           404: ErrorSchema,
-          409: ErrorSchema,
+          409: WorkflowErrorSchema,
           503: ErrorSchema,
         },
       },
@@ -1104,16 +1485,28 @@ export async function buildApp(options: AppOptions = {}) {
           policy.id,
           proposal.id,
           request.body.decision,
-          now(),
+          now,
+          request.body.decision === 'APPROVED'
+            ? async (raw, client) => {
+                const locked = await db.policy(actor.id, policy.id, client);
+                if (!locked) throw new WorkflowConflict('STALE_COMPARISON');
+                await approveSnapshot(locked, raw, client);
+              }
+            : undefined,
         );
         if (result.kind === 'not-found')
           return reply.code(404).send({ error: 'NOT_FOUND' });
         if (result.kind === 'not-presented')
           return reply.code(409).send({ error: 'PROPOSAL_NOT_PRESENTED' });
         if (result.kind === 'conflict')
-          return reply.code(409).send({ error: 'DECISION_CONFLICT' });
+          return reply.code(409).send({
+            error: 'DECISION_CONFLICT',
+            proposalId: result.replacementProposalId,
+          });
         return result.proposal;
       } catch (error) {
+        if (error instanceof WorkflowConflict)
+          return reply.code(409).send(error.response());
         app.log.error({ err: error }, 'Proposal decision failed');
         return reply.code(503).send({ error: 'DECISION_UNAVAILABLE' });
       }
@@ -1131,6 +1524,7 @@ export async function buildApp(options: AppOptions = {}) {
           409: Type.Object({
             error: Type.String(),
             assessment: Type.Optional(EligibilityResultSchema),
+            proposalId: Type.Optional(Type.String()),
           }),
           503: ErrorSchema,
         },
@@ -1171,6 +1565,21 @@ export async function buildApp(options: AppOptions = {}) {
           .code(409)
           .send({ error: 'NOT_ELIGIBLE', assessment: decision });
       }
+      const comparison = resolveComparison(
+        policy,
+        checked.changeType,
+        await db.linkedProposals(actor.id, policy.id, 'APPROVED'),
+      );
+      if (!comparison)
+        return reply.code(409).send({ error: 'COMPARISON_UNAVAILABLE' });
+      if (
+        comparison.source.kind === 'APPROVED_PROPOSAL' &&
+        matchesApprovedValue(comparison, checked)
+      )
+        return reply.code(409).send({
+          error: 'ALREADY_APPROVED',
+          proposalId: comparison.source.proposalId,
+        });
       if (
         checked.changeType === 'ADDRESS' ||
         checked.changeType === 'BENEFICIARY'
@@ -1189,7 +1598,9 @@ export async function buildApp(options: AppOptions = {}) {
         };
       }
       try {
-        const quote = await calculateImpact(policy, checked);
+        const quote = await calculateImpact(
+          await ratingInput(policy, checked, comparison),
+        );
         await db.audit(actor.id, 'quote-calculated', now(), {
           policyId: policy.id,
           requestId: checked.id,

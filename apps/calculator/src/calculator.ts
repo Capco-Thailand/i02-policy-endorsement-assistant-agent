@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { Type } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 
+import { RIDER_BENEFIT_ON_ADD_BAHT } from './contract.js';
+
 export const RATING_VERSION = 'synthetic-rating-v1';
 export type Frequency = 'ANNUAL' | 'SEMI_ANNUAL' | 'QUARTERLY' | 'MONTHLY';
 export type QuoteInput = {
@@ -19,6 +21,7 @@ export type QuoteInput = {
     lifeBenefitBaht: number;
     riderBenefitBaht: number;
   };
+  comparison?: QuoteInput['current'];
 };
 export type QuoteValues = {
   premiumPerInstallmentSatang: number;
@@ -198,23 +201,36 @@ export function calculate(input: QuoteInput, fixtures = loadFixtures()): Quote {
     fixture.riderBenefitBaht !== input.current.riderBenefitBaht
   )
     throw new CalculatorError('FIXTURE_UNAVAILABLE');
-  let frequency = input.current.paymentFrequency;
-  let riderBenefit = input.current.riderBenefitBaht;
+  const comparison = input.comparison ?? input.current;
+  if (
+    !Object.hasOwn(schedules, comparison.paymentFrequency) ||
+    comparison.lifeBenefitBaht !== fixture.lifeBenefitBaht ||
+    ![0, fixture.riderBenefitBaht, RIDER_BENEFIT_ON_ADD_BAHT].includes(
+      comparison.riderBenefitBaht,
+    ) ||
+    (input.change.type === 'PAYMENT_FREQUENCY' &&
+      comparison.riderBenefitBaht !== fixture.riderBenefitBaht) ||
+    (input.change.type === 'ACCIDENTAL_DEATH_RIDER' &&
+      comparison.paymentFrequency !== fixture.currentFrequency)
+  )
+    throw new CalculatorError('INVALID_INPUT');
+  let frequency = comparison.paymentFrequency;
+  let riderBenefit = comparison.riderBenefitBaht;
   if (input.change.type === 'PAYMENT_FREQUENCY') {
     if (!Object.hasOwn(schedules, input.change.paymentFrequency))
       throw new CalculatorError('INVALID_INPUT');
     frequency = input.change.paymentFrequency;
   } else if (input.change.type === 'ACCIDENTAL_DEATH_RIDER') {
     if (input.change.riderAction === 'ADD' && riderBenefit === 0)
-      riderBenefit = 250_000;
+      riderBenefit = RIDER_BENEFIT_ON_ADD_BAHT;
     else if (input.change.riderAction === 'REMOVE' && riderBenefit > 0)
       riderBenefit = 0;
     else throw new CalculatorError('INVALID_INPUT');
   } else throw new CalculatorError('INVALID_INPUT');
   const before = values(
     fixture,
-    input.current.paymentFrequency,
-    input.current.riderBenefitBaht,
+    comparison.paymentFrequency,
+    comparison.riderBenefitBaht,
   );
   const after = values(fixture, frequency, riderBenefit);
   return {

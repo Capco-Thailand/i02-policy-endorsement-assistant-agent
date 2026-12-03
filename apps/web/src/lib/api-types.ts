@@ -871,6 +871,191 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/policies/{policyId}/requests/context': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query: {
+          replacementFor?: string;
+          changeType:
+            | 'BENEFICIARY'
+            | 'ADDRESS'
+            | 'PAYMENT_FREQUENCY'
+            | 'ACCIDENTAL_DEATH_RIDER';
+        };
+        header?: never;
+        path: {
+          policyId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json':
+              | {
+                  /** @enum {string} */
+                  status: 'AVAILABLE';
+                  comparison: {
+                    source:
+                      | {
+                          /** @enum {string} */
+                          kind: 'ORIGINAL_POLICY';
+                        }
+                      | {
+                          /** @enum {string} */
+                          kind: 'APPROVED_PROPOSAL';
+                          proposalId: string;
+                        };
+                    value:
+                      | {
+                          /** @enum {string} */
+                          changeType: 'BENEFICIARY';
+                          beneficiaries: {
+                            name: string;
+                            allocationPercent: number;
+                          }[];
+                        }
+                      | {
+                          /** @enum {string} */
+                          changeType: 'ADDRESS';
+                          correspondenceAddress: string | null;
+                        }
+                      | {
+                          /** @enum {string} */
+                          changeType: 'PAYMENT_FREQUENCY';
+                          paymentFrequency:
+                            | 'ANNUAL'
+                            | 'SEMI_ANNUAL'
+                            | 'QUARTERLY'
+                            | 'MONTHLY';
+                        }
+                      | {
+                          /** @enum {string} */
+                          changeType: 'ACCIDENTAL_DEATH_RIDER';
+                          riderBenefitBaht: number;
+                        };
+                  };
+                  prefill?:
+                    | {
+                        /** @enum {string} */
+                        changeType: 'BENEFICIARY';
+                        requestedEffectiveDate: string;
+                        beneficiaries: {
+                          name: string;
+                          allocationPercent: number;
+                        }[];
+                        id: string;
+                        requesterId: string;
+                        policyId: string;
+                        createdAt: string;
+                      }
+                    | {
+                        /** @enum {string} */
+                        changeType: 'ADDRESS';
+                        requestedEffectiveDate: string;
+                        correspondenceAddress: string;
+                        id: string;
+                        requesterId: string;
+                        policyId: string;
+                        createdAt: string;
+                      }
+                    | {
+                        /** @enum {string} */
+                        changeType: 'PAYMENT_FREQUENCY';
+                        requestedEffectiveDate: string;
+                        paymentFrequency:
+                          | 'MONTHLY'
+                          | 'QUARTERLY'
+                          | 'SEMI_ANNUAL'
+                          | 'ANNUAL';
+                        id: string;
+                        requesterId: string;
+                        policyId: string;
+                        createdAt: string;
+                      }
+                    | {
+                        /** @enum {string} */
+                        changeType: 'ACCIDENTAL_DEATH_RIDER';
+                        requestedEffectiveDate: string;
+                        riderAction: 'ADD' | 'REMOVE';
+                        id: string;
+                        requesterId: string;
+                        policyId: string;
+                        createdAt: string;
+                      };
+                }
+              | {
+                  /** @enum {string} */
+                  status: 'PENDING_PROPOSAL';
+                  proposalId: string;
+                }
+              | {
+                  /** @enum {string} */
+                  status: 'MULTIPLE_PENDING';
+                  proposalIds: string[];
+                }
+              | {
+                  /** @enum {string} */
+                  status: 'COMPARISON_UNAVAILABLE';
+                };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              error: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              error: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              error: string;
+              proposalId?: string;
+              proposalIds?: string[];
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/policies/{policyId}/requests': {
     parameters: {
       query?: never;
@@ -882,7 +1067,9 @@ export interface paths {
     put?: never;
     post: {
       parameters: {
-        query?: never;
+        query?: {
+          replacementFor?: string;
+        };
         header?: never;
         path: {
           policyId: string;
@@ -981,6 +1168,46 @@ export interface paths {
                     policyId: string;
                     createdAt: string;
                   };
+              comparison: {
+                source:
+                  | {
+                      /** @enum {string} */
+                      kind: 'ORIGINAL_POLICY';
+                    }
+                  | {
+                      /** @enum {string} */
+                      kind: 'APPROVED_PROPOSAL';
+                      proposalId: string;
+                    };
+                value:
+                  | {
+                      /** @enum {string} */
+                      changeType: 'BENEFICIARY';
+                      beneficiaries: {
+                        name: string;
+                        allocationPercent: number;
+                      }[];
+                    }
+                  | {
+                      /** @enum {string} */
+                      changeType: 'ADDRESS';
+                      correspondenceAddress: string | null;
+                    }
+                  | {
+                      /** @enum {string} */
+                      changeType: 'PAYMENT_FREQUENCY';
+                      paymentFrequency:
+                        | 'ANNUAL'
+                        | 'SEMI_ANNUAL'
+                        | 'QUARTERLY'
+                        | 'MONTHLY';
+                    }
+                  | {
+                      /** @enum {string} */
+                      changeType: 'ACCIDENTAL_DEATH_RIDER';
+                      riderBenefitBaht: number;
+                    };
+              };
             };
           };
         };
@@ -1025,6 +1252,8 @@ export interface paths {
           content: {
             'application/json': {
               error: string;
+              proposalId?: string;
+              proposalIds?: string[];
             };
           };
         };
@@ -1174,7 +1403,16 @@ export interface paths {
               requestId: string;
               requesterId: string;
               policyId: string;
-              status: 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
+              status:
+                | 'DRAFT'
+                | 'PENDING_APPROVAL'
+                | 'APPROVED'
+                | 'REJECTED'
+                | 'REPLACEMENT_PREVIEW'
+                | 'REPLACED';
+              replacesProposalId?: string;
+              replacementProposalId?: string;
+              replacedAt?: string;
               decidedAt?: string;
               /** @enum {boolean} */
               binding: false;
@@ -1243,6 +1481,46 @@ export interface paths {
                   amount: number;
                   currency: string;
                 }[];
+              };
+              comparison?: {
+                source:
+                  | {
+                      /** @enum {string} */
+                      kind: 'ORIGINAL_POLICY';
+                    }
+                  | {
+                      /** @enum {string} */
+                      kind: 'APPROVED_PROPOSAL';
+                      proposalId: string;
+                    };
+                value:
+                  | {
+                      /** @enum {string} */
+                      changeType: 'BENEFICIARY';
+                      beneficiaries: {
+                        name: string;
+                        allocationPercent: number;
+                      }[];
+                    }
+                  | {
+                      /** @enum {string} */
+                      changeType: 'ADDRESS';
+                      correspondenceAddress: string | null;
+                    }
+                  | {
+                      /** @enum {string} */
+                      changeType: 'PAYMENT_FREQUENCY';
+                      paymentFrequency:
+                        | 'ANNUAL'
+                        | 'SEMI_ANNUAL'
+                        | 'QUARTERLY'
+                        | 'MONTHLY';
+                    }
+                  | {
+                      /** @enum {string} */
+                      changeType: 'ACCIDENTAL_DEATH_RIDER';
+                      riderBenefitBaht: number;
+                    };
               };
               citations: (
                 | {
@@ -1344,6 +1622,8 @@ export interface paths {
           content: {
             'application/json': {
               error: string;
+              proposalId?: string;
+              proposalIds?: string[];
             };
           };
         };
@@ -1391,12 +1671,360 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
+            'application/json':
+              | {
+                  id: string;
+                  requestId: string;
+                  requesterId: string;
+                  policyId: string;
+                  status:
+                    | 'DRAFT'
+                    | 'PENDING_APPROVAL'
+                    | 'APPROVED'
+                    | 'REJECTED'
+                    | 'REPLACEMENT_PREVIEW'
+                    | 'REPLACED';
+                  replacesProposalId?: string;
+                  replacementProposalId?: string;
+                  replacedAt?: string;
+                  decidedAt?: string;
+                  /** @enum {boolean} */
+                  binding: false;
+                  createdAt: string;
+                  requestedChange:
+                    | {
+                        /** @enum {string} */
+                        changeType: 'BENEFICIARY';
+                        requestedEffectiveDate: string;
+                        beneficiaries: {
+                          name: string;
+                          allocationPercent: number;
+                        }[];
+                        id: string;
+                        requesterId: string;
+                        policyId: string;
+                        createdAt: string;
+                      }
+                    | {
+                        /** @enum {string} */
+                        changeType: 'ADDRESS';
+                        requestedEffectiveDate: string;
+                        correspondenceAddress: string;
+                        id: string;
+                        requesterId: string;
+                        policyId: string;
+                        createdAt: string;
+                      }
+                    | {
+                        /** @enum {string} */
+                        changeType: 'PAYMENT_FREQUENCY';
+                        requestedEffectiveDate: string;
+                        paymentFrequency:
+                          | 'MONTHLY'
+                          | 'QUARTERLY'
+                          | 'SEMI_ANNUAL'
+                          | 'ANNUAL';
+                        id: string;
+                        requesterId: string;
+                        policyId: string;
+                        createdAt: string;
+                      }
+                    | {
+                        /** @enum {string} */
+                        changeType: 'ACCIDENTAL_DEATH_RIDER';
+                        requestedEffectiveDate: string;
+                        riderAction: 'ADD' | 'REMOVE';
+                        id: string;
+                        requesterId: string;
+                        policyId: string;
+                        createdAt: string;
+                      };
+                  current: {
+                    label: string;
+                    status: 'ACTIVE' | 'EXPIRED';
+                    effectiveDate: string;
+                    expiryDate: string;
+                    paymentFrequency: 'MONTHLY' | 'ANNUAL';
+                    beneficiaries: {
+                      name: string;
+                      allocationPercent: number;
+                    }[];
+                    coverages: {
+                      id: string;
+                      name: string;
+                      amount: number;
+                      currency: string;
+                    }[];
+                  };
+                  comparison?: {
+                    source:
+                      | {
+                          /** @enum {string} */
+                          kind: 'ORIGINAL_POLICY';
+                        }
+                      | {
+                          /** @enum {string} */
+                          kind: 'APPROVED_PROPOSAL';
+                          proposalId: string;
+                        };
+                    value:
+                      | {
+                          /** @enum {string} */
+                          changeType: 'BENEFICIARY';
+                          beneficiaries: {
+                            name: string;
+                            allocationPercent: number;
+                          }[];
+                        }
+                      | {
+                          /** @enum {string} */
+                          changeType: 'ADDRESS';
+                          correspondenceAddress: string | null;
+                        }
+                      | {
+                          /** @enum {string} */
+                          changeType: 'PAYMENT_FREQUENCY';
+                          paymentFrequency:
+                            | 'ANNUAL'
+                            | 'SEMI_ANNUAL'
+                            | 'QUARTERLY'
+                            | 'MONTHLY';
+                        }
+                      | {
+                          /** @enum {string} */
+                          changeType: 'ACCIDENTAL_DEATH_RIDER';
+                          riderBenefitBaht: number;
+                        };
+                  };
+                  citations: (
+                    | {
+                        /** @enum {string} */
+                        kind: 'POLICY';
+                        sourceId: string;
+                        version: string;
+                        sectionId: string;
+                        excerpt: string;
+                      }
+                    | {
+                        /** @enum {string} */
+                        kind: 'RULE';
+                        sourceId: string;
+                        ruleId: string;
+                        version: number;
+                        sectionId: string;
+                      }
+                  )[];
+                  impact:
+                    | {
+                        /** @enum {string} */
+                        status: 'UNCHANGED';
+                        /** @enum {string} */
+                        premiumImpact: 'UNCHANGED';
+                        /** @enum {string} */
+                        benefitImpact: 'UNCHANGED';
+                      }
+                    | {
+                        /** @enum {string} */
+                        status: 'CALCULATED';
+                        quote: {
+                          /** @enum {string} */
+                          ratingVersion: 'synthetic-rating-v1';
+                          /** @enum {string} */
+                          currency: 'THB';
+                          before: {
+                            premiumPerInstallmentSatang: number;
+                            frequency:
+                              | 'ANNUAL'
+                              | 'SEMI_ANNUAL'
+                              | 'QUARTERLY'
+                              | 'MONTHLY';
+                            installmentsPerYear: number;
+                            annualizedScheduledTotalSatang: number;
+                            lifeBenefitBaht: number;
+                            riderBenefitBaht: number;
+                          };
+                          after: {
+                            premiumPerInstallmentSatang: number;
+                            frequency:
+                              | 'ANNUAL'
+                              | 'SEMI_ANNUAL'
+                              | 'QUARTERLY'
+                              | 'MONTHLY';
+                            installmentsPerYear: number;
+                            annualizedScheduledTotalSatang: number;
+                            lifeBenefitBaht: number;
+                            riderBenefitBaht: number;
+                          };
+                          difference: {
+                            premiumPerInstallmentSatang: number;
+                            annualizedScheduledTotalSatang: number;
+                            lifeBenefitBaht: number;
+                            riderBenefitBaht: number;
+                          };
+                        };
+                      };
+                }
+              | {
+                  id: string;
+                  requestId: string;
+                  requesterId: string;
+                  policyId: string;
+                  /** @enum {string} */
+                  status: 'APPROVED';
+                  /** @enum {string} */
+                  detailStatus: 'INCOMPLETE';
+                  decidedAt?: string;
+                  requestedChange?:
+                    | {
+                        /** @enum {string} */
+                        changeType: 'BENEFICIARY';
+                        requestedEffectiveDate: string;
+                        beneficiaries: {
+                          name: string;
+                          allocationPercent: number;
+                        }[];
+                        id: string;
+                        requesterId: string;
+                        policyId: string;
+                        createdAt: string;
+                      }
+                    | {
+                        /** @enum {string} */
+                        changeType: 'ADDRESS';
+                        requestedEffectiveDate: string;
+                        correspondenceAddress: string;
+                        id: string;
+                        requesterId: string;
+                        policyId: string;
+                        createdAt: string;
+                      }
+                    | {
+                        /** @enum {string} */
+                        changeType: 'PAYMENT_FREQUENCY';
+                        requestedEffectiveDate: string;
+                        paymentFrequency:
+                          | 'MONTHLY'
+                          | 'QUARTERLY'
+                          | 'SEMI_ANNUAL'
+                          | 'ANNUAL';
+                        id: string;
+                        requesterId: string;
+                        policyId: string;
+                        createdAt: string;
+                      }
+                    | {
+                        /** @enum {string} */
+                        changeType: 'ACCIDENTAL_DEATH_RIDER';
+                        requestedEffectiveDate: string;
+                        riderAction: 'ADD' | 'REMOVE';
+                        id: string;
+                        requesterId: string;
+                        policyId: string;
+                        createdAt: string;
+                      };
+                  /** @enum {boolean} */
+                  binding: false;
+                };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              error: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              error: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              error: string;
+              proposalId?: string;
+              proposalIds?: string[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              error: string;
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/policies/{policyId}/proposals/{proposalId}/replacement': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          policyId: string;
+          proposalId: string;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
             'application/json': {
               id: string;
               requestId: string;
               requesterId: string;
               policyId: string;
-              status: 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
+              status:
+                | 'DRAFT'
+                | 'PENDING_APPROVAL'
+                | 'APPROVED'
+                | 'REJECTED'
+                | 'REPLACEMENT_PREVIEW'
+                | 'REPLACED';
+              replacesProposalId?: string;
+              replacementProposalId?: string;
+              replacedAt?: string;
               decidedAt?: string;
               /** @enum {boolean} */
               binding: false;
@@ -1466,226 +2094,45 @@ export interface paths {
                   currency: string;
                 }[];
               };
-              citations: (
-                | {
-                    /** @enum {string} */
-                    kind: 'POLICY';
-                    sourceId: string;
-                    version: string;
-                    sectionId: string;
-                    excerpt: string;
-                  }
-                | {
-                    /** @enum {string} */
-                    kind: 'RULE';
-                    sourceId: string;
-                    ruleId: string;
-                    version: number;
-                    sectionId: string;
-                  }
-              )[];
-              impact:
-                | {
-                    /** @enum {string} */
-                    status: 'UNCHANGED';
-                    /** @enum {string} */
-                    premiumImpact: 'UNCHANGED';
-                    /** @enum {string} */
-                    benefitImpact: 'UNCHANGED';
-                  }
-                | {
-                    /** @enum {string} */
-                    status: 'CALCULATED';
-                    quote: {
+              comparison?: {
+                source:
+                  | {
                       /** @enum {string} */
-                      ratingVersion: 'synthetic-rating-v1';
+                      kind: 'ORIGINAL_POLICY';
+                    }
+                  | {
                       /** @enum {string} */
-                      currency: 'THB';
-                      before: {
-                        premiumPerInstallmentSatang: number;
-                        frequency:
-                          | 'ANNUAL'
-                          | 'SEMI_ANNUAL'
-                          | 'QUARTERLY'
-                          | 'MONTHLY';
-                        installmentsPerYear: number;
-                        annualizedScheduledTotalSatang: number;
-                        lifeBenefitBaht: number;
-                        riderBenefitBaht: number;
-                      };
-                      after: {
-                        premiumPerInstallmentSatang: number;
-                        frequency:
-                          | 'ANNUAL'
-                          | 'SEMI_ANNUAL'
-                          | 'QUARTERLY'
-                          | 'MONTHLY';
-                        installmentsPerYear: number;
-                        annualizedScheduledTotalSatang: number;
-                        lifeBenefitBaht: number;
-                        riderBenefitBaht: number;
-                      };
-                      difference: {
-                        premiumPerInstallmentSatang: number;
-                        annualizedScheduledTotalSatang: number;
-                        lifeBenefitBaht: number;
-                        riderBenefitBaht: number;
-                      };
+                      kind: 'APPROVED_PROPOSAL';
+                      proposalId: string;
                     };
-                  };
-            };
-          };
-        };
-        /** @description Default Response */
-        401: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            'application/json': {
-              error: string;
-            };
-          };
-        };
-        /** @description Default Response */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            'application/json': {
-              error: string;
-            };
-          };
-        };
-        /** @description Default Response */
-        503: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            'application/json': {
-              error: string;
-            };
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/policies/{policyId}/proposals/{proposalId}/decision': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          policyId: string;
-          proposalId: string;
-        };
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          'application/json': {
-            decision: 'APPROVED' | 'REJECTED';
-          };
-        };
-      };
-      responses: {
-        /** @description Default Response */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            'application/json': {
-              id: string;
-              requestId: string;
-              requesterId: string;
-              policyId: string;
-              status: 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
-              decidedAt?: string;
-              /** @enum {boolean} */
-              binding: false;
-              createdAt: string;
-              requestedChange:
-                | {
-                    /** @enum {string} */
-                    changeType: 'BENEFICIARY';
-                    requestedEffectiveDate: string;
-                    beneficiaries: {
-                      name: string;
-                      allocationPercent: number;
-                    }[];
-                    id: string;
-                    requesterId: string;
-                    policyId: string;
-                    createdAt: string;
-                  }
-                | {
-                    /** @enum {string} */
-                    changeType: 'ADDRESS';
-                    requestedEffectiveDate: string;
-                    correspondenceAddress: string;
-                    id: string;
-                    requesterId: string;
-                    policyId: string;
-                    createdAt: string;
-                  }
-                | {
-                    /** @enum {string} */
-                    changeType: 'PAYMENT_FREQUENCY';
-                    requestedEffectiveDate: string;
-                    paymentFrequency:
-                      | 'MONTHLY'
-                      | 'QUARTERLY'
-                      | 'SEMI_ANNUAL'
-                      | 'ANNUAL';
-                    id: string;
-                    requesterId: string;
-                    policyId: string;
-                    createdAt: string;
-                  }
-                | {
-                    /** @enum {string} */
-                    changeType: 'ACCIDENTAL_DEATH_RIDER';
-                    requestedEffectiveDate: string;
-                    riderAction: 'ADD' | 'REMOVE';
-                    id: string;
-                    requesterId: string;
-                    policyId: string;
-                    createdAt: string;
-                  };
-              current: {
-                label: string;
-                status: 'ACTIVE' | 'EXPIRED';
-                effectiveDate: string;
-                expiryDate: string;
-                paymentFrequency: 'MONTHLY' | 'ANNUAL';
-                beneficiaries: {
-                  name: string;
-                  allocationPercent: number;
-                }[];
-                coverages: {
-                  id: string;
-                  name: string;
-                  amount: number;
-                  currency: string;
-                }[];
+                value:
+                  | {
+                      /** @enum {string} */
+                      changeType: 'BENEFICIARY';
+                      beneficiaries: {
+                        name: string;
+                        allocationPercent: number;
+                      }[];
+                    }
+                  | {
+                      /** @enum {string} */
+                      changeType: 'ADDRESS';
+                      correspondenceAddress: string | null;
+                    }
+                  | {
+                      /** @enum {string} */
+                      changeType: 'PAYMENT_FREQUENCY';
+                      paymentFrequency:
+                        | 'ANNUAL'
+                        | 'SEMI_ANNUAL'
+                        | 'QUARTERLY'
+                        | 'MONTHLY';
+                    }
+                  | {
+                      /** @enum {string} */
+                      changeType: 'ACCIDENTAL_DEATH_RIDER';
+                      riderBenefitBaht: number;
+                    };
               };
               citations: (
                 | {
@@ -1787,6 +2234,289 @@ export interface paths {
           content: {
             'application/json': {
               error: string;
+              proposalId?: string;
+              proposalIds?: string[];
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              error: string;
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/policies/{policyId}/proposals/{proposalId}/decision': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          policyId: string;
+          proposalId: string;
+        };
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            decision: 'APPROVED' | 'REJECTED';
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              id: string;
+              requestId: string;
+              requesterId: string;
+              policyId: string;
+              status:
+                | 'DRAFT'
+                | 'PENDING_APPROVAL'
+                | 'APPROVED'
+                | 'REJECTED'
+                | 'REPLACEMENT_PREVIEW'
+                | 'REPLACED';
+              replacesProposalId?: string;
+              replacementProposalId?: string;
+              replacedAt?: string;
+              decidedAt?: string;
+              /** @enum {boolean} */
+              binding: false;
+              createdAt: string;
+              requestedChange:
+                | {
+                    /** @enum {string} */
+                    changeType: 'BENEFICIARY';
+                    requestedEffectiveDate: string;
+                    beneficiaries: {
+                      name: string;
+                      allocationPercent: number;
+                    }[];
+                    id: string;
+                    requesterId: string;
+                    policyId: string;
+                    createdAt: string;
+                  }
+                | {
+                    /** @enum {string} */
+                    changeType: 'ADDRESS';
+                    requestedEffectiveDate: string;
+                    correspondenceAddress: string;
+                    id: string;
+                    requesterId: string;
+                    policyId: string;
+                    createdAt: string;
+                  }
+                | {
+                    /** @enum {string} */
+                    changeType: 'PAYMENT_FREQUENCY';
+                    requestedEffectiveDate: string;
+                    paymentFrequency:
+                      | 'MONTHLY'
+                      | 'QUARTERLY'
+                      | 'SEMI_ANNUAL'
+                      | 'ANNUAL';
+                    id: string;
+                    requesterId: string;
+                    policyId: string;
+                    createdAt: string;
+                  }
+                | {
+                    /** @enum {string} */
+                    changeType: 'ACCIDENTAL_DEATH_RIDER';
+                    requestedEffectiveDate: string;
+                    riderAction: 'ADD' | 'REMOVE';
+                    id: string;
+                    requesterId: string;
+                    policyId: string;
+                    createdAt: string;
+                  };
+              current: {
+                label: string;
+                status: 'ACTIVE' | 'EXPIRED';
+                effectiveDate: string;
+                expiryDate: string;
+                paymentFrequency: 'MONTHLY' | 'ANNUAL';
+                beneficiaries: {
+                  name: string;
+                  allocationPercent: number;
+                }[];
+                coverages: {
+                  id: string;
+                  name: string;
+                  amount: number;
+                  currency: string;
+                }[];
+              };
+              comparison?: {
+                source:
+                  | {
+                      /** @enum {string} */
+                      kind: 'ORIGINAL_POLICY';
+                    }
+                  | {
+                      /** @enum {string} */
+                      kind: 'APPROVED_PROPOSAL';
+                      proposalId: string;
+                    };
+                value:
+                  | {
+                      /** @enum {string} */
+                      changeType: 'BENEFICIARY';
+                      beneficiaries: {
+                        name: string;
+                        allocationPercent: number;
+                      }[];
+                    }
+                  | {
+                      /** @enum {string} */
+                      changeType: 'ADDRESS';
+                      correspondenceAddress: string | null;
+                    }
+                  | {
+                      /** @enum {string} */
+                      changeType: 'PAYMENT_FREQUENCY';
+                      paymentFrequency:
+                        | 'ANNUAL'
+                        | 'SEMI_ANNUAL'
+                        | 'QUARTERLY'
+                        | 'MONTHLY';
+                    }
+                  | {
+                      /** @enum {string} */
+                      changeType: 'ACCIDENTAL_DEATH_RIDER';
+                      riderBenefitBaht: number;
+                    };
+              };
+              citations: (
+                | {
+                    /** @enum {string} */
+                    kind: 'POLICY';
+                    sourceId: string;
+                    version: string;
+                    sectionId: string;
+                    excerpt: string;
+                  }
+                | {
+                    /** @enum {string} */
+                    kind: 'RULE';
+                    sourceId: string;
+                    ruleId: string;
+                    version: number;
+                    sectionId: string;
+                  }
+              )[];
+              impact:
+                | {
+                    /** @enum {string} */
+                    status: 'UNCHANGED';
+                    /** @enum {string} */
+                    premiumImpact: 'UNCHANGED';
+                    /** @enum {string} */
+                    benefitImpact: 'UNCHANGED';
+                  }
+                | {
+                    /** @enum {string} */
+                    status: 'CALCULATED';
+                    quote: {
+                      /** @enum {string} */
+                      ratingVersion: 'synthetic-rating-v1';
+                      /** @enum {string} */
+                      currency: 'THB';
+                      before: {
+                        premiumPerInstallmentSatang: number;
+                        frequency:
+                          | 'ANNUAL'
+                          | 'SEMI_ANNUAL'
+                          | 'QUARTERLY'
+                          | 'MONTHLY';
+                        installmentsPerYear: number;
+                        annualizedScheduledTotalSatang: number;
+                        lifeBenefitBaht: number;
+                        riderBenefitBaht: number;
+                      };
+                      after: {
+                        premiumPerInstallmentSatang: number;
+                        frequency:
+                          | 'ANNUAL'
+                          | 'SEMI_ANNUAL'
+                          | 'QUARTERLY'
+                          | 'MONTHLY';
+                        installmentsPerYear: number;
+                        annualizedScheduledTotalSatang: number;
+                        lifeBenefitBaht: number;
+                        riderBenefitBaht: number;
+                      };
+                      difference: {
+                        premiumPerInstallmentSatang: number;
+                        annualizedScheduledTotalSatang: number;
+                        lifeBenefitBaht: number;
+                        riderBenefitBaht: number;
+                      };
+                    };
+                  };
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              error: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              error: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        409: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'application/json': {
+              error: string;
+              proposalId?: string;
+              proposalIds?: string[];
             };
           };
         };
@@ -1942,6 +2672,7 @@ export interface paths {
                     }
                 )[];
               };
+              proposalId?: string;
             };
           };
         };

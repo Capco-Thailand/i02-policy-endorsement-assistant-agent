@@ -1,5 +1,7 @@
+import Link from 'next/link';
+import { routes } from '../lib/routes';
 import { useEffect, useRef } from 'react';
-import type { PolicyDetail, RequestResult } from '../lib/api';
+import type { RequestResult } from '../lib/api';
 
 type Request = RequestResult['request'];
 
@@ -19,10 +21,12 @@ const frequency = (value: string) =>
 
 export function RecordedRequest({
   request,
-  policy,
+  comparison,
+  replacing = false,
 }: {
   request: Request;
-  policy: PolicyDetail;
+  comparison: RequestResult['comparison'];
+  replacing?: boolean;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -30,7 +34,9 @@ export function RecordedRequest({
   }, []);
   const summary =
     request.changeType === 'PAYMENT_FREQUENCY'
-      ? `${frequency(policy.paymentFrequency)} → ${frequency(request.paymentFrequency)}`
+      ? comparison.value.changeType === 'PAYMENT_FREQUENCY'
+        ? `${frequency(comparison.value.paymentFrequency)} → ${frequency(request.paymentFrequency)}`
+        : frequency(request.paymentFrequency)
       : request.changeType === 'ADDRESS'
         ? request.correspondenceAddress
         : request.changeType === 'ACCIDENTAL_DEATH_RIDER'
@@ -53,7 +59,11 @@ export function RecordedRequest({
         Your request was recorded
       </h1>
       <p className="recorded-request-id">Request {request.id}</p>
-      <p>Your change is saved. Check whether it can continue to a proposal.</p>
+      <p>
+        {replacing
+          ? 'Your request is saved. The pending proposal stays available until you confirm a replacement.'
+          : 'Your change is saved. Check whether it can continue to a proposal.'}
+      </p>
       <dl>
         <div>
           <dt>Requested change</dt>
@@ -66,6 +76,19 @@ export function RecordedRequest({
           <dd>{date(request.requestedEffectiveDate)}</dd>
         </div>
       </dl>
+      {comparison.source.kind === 'APPROVED_PROPOSAL' && (
+        <p>
+          Latest approved proposal{' · '}
+          <Link
+            href={routes.proposal(
+              request.policyId,
+              comparison.source.proposalId,
+            )}
+          >
+            View approved proposal {comparison.source.proposalId}
+          </Link>
+        </p>
+      )}
       <p className="request-boundary">
         Recording this request did not approve a change or alter your policy or
         coverage.

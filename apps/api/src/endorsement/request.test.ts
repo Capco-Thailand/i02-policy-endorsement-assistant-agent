@@ -44,6 +44,10 @@ describe('FR-02 request capture', () => {
       createdAt: '2026-11-16T10:00:00.000Z',
     });
     expect(response.json().request.id).toEqual(expect.any(String));
+    expect(response.json().comparison).toEqual({
+      source: { kind: 'ORIGINAL_POLICY' },
+      value: { changeType: 'ADDRESS', correspondenceAddress: null },
+    });
     expect(
       (
         await app.inject({

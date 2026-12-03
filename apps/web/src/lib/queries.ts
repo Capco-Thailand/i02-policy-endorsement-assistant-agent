@@ -1,19 +1,27 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Decision, RequestBody } from './api';
+import {
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import type { ChangeType, Decision, RequestBody } from './api';
 import {
   checkEligibility,
+  confirmReplacement,
   createRequest,
   getPolicies,
   getHistory,
   getPolicy,
   getEvidence,
   getRules,
+  getRequestContext,
   getSession,
   signIn,
   signOut,
   prepareProposal,
   getProposal,
   decideProposal,
+  WorkflowConflict,
 } from './api';
 
 export const queryKeys = {
@@ -32,6 +40,11 @@ export const queryKeys = {
     changeType: RequestBody['changeType'],
     requestedEffectiveDate: string,
   ) => ['policies', policyId, 'rules', changeType, requestedEffectiveDate],
+  requestContexts: (policyId: string) => [
+    'policies',
+    policyId,
+    'request-context',
+  ],
   proposal: (policyId: string, proposalId: string) => [
     'policies',
     policyId,
@@ -83,9 +96,27 @@ export const useSignIn = () =>
   });
 export const useSignOut = () => useMutation({ mutationFn: signOut });
 
-export const useCreateRequest = (policyId: string) =>
+export const useRequestContext = (
+  policyId: string,
+  changeType: ChangeType | '',
+  replacementFor?: string,
+) =>
+  useQuery({
+    queryKey: [
+      ...queryKeys.requestContexts(policyId),
+      changeType,
+      replacementFor,
+    ],
+    queryFn: changeType
+      ? () => getRequestContext(policyId, changeType, replacementFor)
+      : skipToken,
+    retry: false,
+  });
+
+export const useCreateRequest = (policyId: string, replacementFor?: string) =>
   useMutation({
-    mutationFn: (body: RequestBody) => createRequest(policyId, body),
+    mutationFn: (body: RequestBody) =>
+      createRequest(policyId, body, replacementFor),
   });
 
 export const useEligibilityCheck = (policyId: string, requestId: string) =>
@@ -104,11 +135,47 @@ export const useDecideProposal = (policyId: string, proposalId: string) => {
     mutationFn: (decision: Decision) =>
       decideProposal(policyId, proposalId, decision),
     onSuccess: (proposal) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.history });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.history });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.requestContexts(policyId),
+      });
       queryClient.setQueryData(
         queryKeys.proposal(policyId, proposalId),
         proposal,
       );
+    },
+    onError: (error) => {
+      if (
+        error instanceof WorkflowConflict &&
+        error.message === 'DECISION_CONFLICT'
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.proposal(policyId, proposalId),
+        });
+      }
+    },
+  });
+};
+
+export const useConfirmReplacement = (policyId: string, proposalId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => confirmReplacement(policyId, proposalId),
+    onSuccess: (proposal) => {
+      const replacementKey = queryKeys.proposal(policyId, proposal.id);
+      queryClient.setQueryData(replacementKey, proposal);
+      void queryClient.invalidateQueries({
+        queryKey: replacementKey,
+        exact: true,
+      });
+      if (proposal.replacesProposalId) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.proposal(policyId, proposal.replacesProposalId),
+        });
+      }
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.requestContexts(policyId),
+      });
     },
   });
 };

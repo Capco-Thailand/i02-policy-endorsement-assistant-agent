@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 async function start(page: Page, type: 'ADDRESS' | 'PAYMENT_FREQUENCY') {
   await page.goto('/');
@@ -244,7 +244,7 @@ for (const width of [1280, 375]) {
       fullPage: true,
       animations: 'disabled' as const,
       style: 'nextjs-portal { display: none !important; }',
-      mask: [page.locator('.policy-id')],
+      mask: [page.locator('.proposal-review > .request-eyebrow')],
       maskColor: '#ffffff',
     };
     if (existsSync(info.snapshotPath(name)))

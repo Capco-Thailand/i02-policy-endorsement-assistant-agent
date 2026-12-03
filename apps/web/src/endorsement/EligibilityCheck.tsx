@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEligibilityCheck } from '../lib/queries';
@@ -12,14 +12,23 @@ export function EligibilityCheck({
   policyId,
   requestId,
   compact = false,
+  replacementFor,
+  onEditRequest,
 }: {
   policyId: string;
   requestId: string;
   compact?: boolean;
+  replacementFor?: string;
+  onEditRequest?: () => void;
 }) {
   const check = useEligibilityCheck(policyId, requestId);
   const router = useRouter();
   const client = useQueryClient();
+  const outcomeHeading = useRef<HTMLHeadingElement>(null);
+  const decision = check.isError ? undefined : check.data;
+  useEffect(() => {
+    if (decision) outcomeHeading.current?.focus();
+  }, [decision]);
   useEffect(() => {
     if (check.error?.message === 'UNAUTHORIZED') {
       client.clear();
@@ -39,7 +48,6 @@ export function EligibilityCheck({
         are no longer valid.
       </p>
     );
-  const decision = check.isError ? undefined : check.data;
   return (
     <section
       aria-label={compact ? 'Eligibility' : undefined}
@@ -67,7 +75,7 @@ export function EligibilityCheck({
           <div
             className={`eligibility-result ${decision.outcome.toLowerCase()}`}
           >
-            <h4>
+            <h4 ref={outcomeHeading} tabIndex={-1}>
               {decision.outcome === 'CAN_PROCEED'
                 ? 'Can proceed to a proposal'
                 : decision.outcome === 'NEEDS_REVIEW'
@@ -95,7 +103,12 @@ export function EligibilityCheck({
             <p className="eligibility-next-step">{decision.nextStep}</p>
             <p>No policy coverage has changed.</p>
             {decision.outcome === 'CAN_PROCEED' && (
-              <ProposalPrepare policyId={policyId} requestId={requestId} />
+              <ProposalPrepare
+                policyId={policyId}
+                requestId={requestId}
+                replacementFor={replacementFor}
+                onEditRequest={onEditRequest}
+              />
             )}
           </div>
         ) : !compact ? (

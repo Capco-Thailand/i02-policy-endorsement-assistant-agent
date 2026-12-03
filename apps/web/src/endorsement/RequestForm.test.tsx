@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RequestForm } from './RequestForm';
+import type { ChangeType, Comparison } from '../lib/api';
 import {
   usePolicy,
   useCreateRequest,
@@ -18,6 +19,37 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock('../lib/queries', () => ({
   usePolicy: vi.fn(),
   useCreateRequest: vi.fn(),
+  useRequestContext: (policyId: string, changeType: ChangeType | '') => {
+    const policy = usePolicy(policyId).data?.policy;
+    if (!changeType || !policy) return { isPending: false };
+    const values: {
+      [K in ChangeType]: Extract<Comparison['value'], { changeType: K }>;
+    } = {
+      ADDRESS: { changeType: 'ADDRESS', correspondenceAddress: null },
+      BENEFICIARY: {
+        changeType: 'BENEFICIARY',
+        beneficiaries: policy.beneficiaries,
+      },
+      PAYMENT_FREQUENCY: {
+        changeType: 'PAYMENT_FREQUENCY',
+        paymentFrequency: policy.paymentFrequency,
+      },
+      ACCIDENTAL_DEATH_RIDER: {
+        changeType: 'ACCIDENTAL_DEATH_RIDER',
+        riderBenefitBaht: 250000,
+      },
+    };
+    return {
+      isPending: false,
+      data: {
+        status: 'AVAILABLE',
+        comparison: {
+          source: { kind: 'ORIGINAL_POLICY' },
+          value: values[changeType],
+        },
+      },
+    };
+  },
   useEligibilityCheck: vi.fn(() => ({
     mutate: vi.fn(),
     isPending: false,
@@ -193,6 +225,10 @@ it('keeps entered address on service failure and confirms only a recorded pendin
         changeType: 'ADDRESS',
         requestedEffectiveDate: '2026-12-01',
         correspondenceAddress: '123 Demo Road',
+      },
+      comparison: {
+        source: { kind: 'ORIGINAL_POLICY' },
+        value: { changeType: 'ADDRESS', correspondenceAddress: null },
       },
     });
   vi.mocked(useCreateRequest).mockReturnValue({

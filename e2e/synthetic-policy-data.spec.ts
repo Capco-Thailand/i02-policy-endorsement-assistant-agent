@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 const policyId = 'POL-NARIN-003';
 const policyPath = `/policies/${policyId}`;

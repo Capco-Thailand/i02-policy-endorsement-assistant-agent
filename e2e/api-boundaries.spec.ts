@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 const api = `http://localhost:${process.env.E2E_API_PORT ?? 3000}`;
 const validAddress = {

@@ -1,8 +1,10 @@
 import { execFileSync, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
+import { Client } from 'pg';
 
 const require = createRequire(import.meta.url);
 
@@ -52,22 +54,61 @@ if (!process.env.CI && !process.env.E2E_SKIP_BUILD) {
   });
   if (buildExit !== 0) process.exit(buildExit);
 }
-const child = spawn(
-  process.execPath,
-  [
-    join(dirname(require.resolve('@playwright/test/package.json')), 'cli.js'),
-    'test',
-    ...process.argv.slice(2),
-  ],
-  {
-    stdio: 'inherit',
-    env: { ...process.env, PLAYWRIGHT_HTML_OUTPUT_DIR: reportDir },
-  },
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl)
+  throw new Error('Set DATABASE_URL to a disposable synthetic database.');
+const schema = 'pea_e2e_' + randomUUID().replaceAll('-', '');
+const database = new Client({ connectionString: databaseUrl });
+const connection = new URL(databaseUrl);
+const options = connection.searchParams.get('options') ?? '';
+connection.searchParams.set(
+  'options',
+  (options + ' -csearch_path=' + schema + ',public').trim(),
 );
-const exitCode = await new Promise((resolve) => {
-  child.on('error', () => resolve(1));
-  child.on('exit', (code) => resolve(code ?? 1));
-});
+const testEnv = {
+  ...process.env,
+  DATABASE_URL: connection.toString(),
+  PEA_E2E_SCHEMA: schema,
+  PLAYWRIGHT_HTML_OUTPUT_DIR: reportDir,
+};
+let exitCode;
+await database.connect();
+let schemaCreated = false;
+try {
+  await database.query('CREATE SCHEMA ' + schema);
+  schemaCreated = true;
+  for (const command of [
+    'db:migrate',
+    'db:seed',
+    'db:load-corpus',
+    'db:load-rules',
+  ]) {
+    execFileSync('npm', ['run', command, '-w', 'apps/api'], {
+      stdio: 'inherit',
+      env: testEnv,
+    });
+  }
+  const child = spawn(
+    process.execPath,
+    [
+      join(dirname(require.resolve('@playwright/test/package.json')), 'cli.js'),
+      'test',
+      ...process.argv.slice(2),
+    ],
+    { stdio: 'inherit', env: testEnv },
+  );
+  exitCode = await new Promise((resolve) => {
+    child.on('error', () => resolve(1));
+    child.on('exit', (code) => resolve(code ?? 1));
+  });
+} finally {
+  try {
+    if (schemaCreated)
+      await database.query('DROP SCHEMA ' + schema + ' CASCADE');
+  } finally {
+    await database.end();
+  }
+}
 const htmlName = `e2e-${timestamp}.html`;
 try {
   await rename(join(reportDir, 'index.html'), join(reportDir, htmlName));

@@ -252,7 +252,12 @@ textarea:focus-visible,
   padding: 22px 4px;
   text-decoration: none;
 }
-.policy-card:hover .policy-linkline {
+.policy-card:hover .policy-status.replaced {
+  border-color: var(--border);
+  background: var(--muted);
+  color: var(--foreground);
+}
+.policy-linkline {
   text-decoration: underline;
 }
 .policy-card:focus-visible,
@@ -316,6 +321,7 @@ textarea:focus-visible,
 .policy-status.expired,
 .policy-status.draft,
 .policy-status.pending_approval,
+.policy-status.replacement_preview,
 .policy-status.rejected {
   border-color: var(--warning-border);
   background: var(--warning-background);
@@ -629,7 +635,10 @@ textarea:focus-visible,
   margin: 10px 0;
 }
 .request-context a,
-.recorded-request a {
+.recorded-request a,
+.proposal-workflow a:not([data-slot='button']),
+.request-alert-link {
+  text-decoration: underline;
   color: var(--primary);
   text-underline-offset: 3px;
 }
@@ -959,6 +968,24 @@ textarea:focus-visible,
 .proposal-decision-actions [data-slot='button'] + [data-slot='button'] {
   border-color: var(--primary);
   color: var(--primary);
+}
+.proposal-workflow {
+  overflow-wrap: anywhere;
+}
+.replacement-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.replacement-actions [data-slot='button'] {
+  min-height: 44px;
+  white-space: normal;
+}
+@media (max-width: 480px) {
+  .replacement-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 .proposal-review .policy-heading h1 {
   font-size: clamp(28px, 3vw, 34px);

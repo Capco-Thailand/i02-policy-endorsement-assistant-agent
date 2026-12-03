@@ -6,7 +6,9 @@ type Status =
   | 'DRAFT'
   | 'PENDING_APPROVAL'
   | 'APPROVED'
-  | 'REJECTED';
+  | 'REJECTED'
+  | 'REPLACEMENT_PREVIEW'
+  | 'REPLACED';
 
 export function StatusBadge({
   status,

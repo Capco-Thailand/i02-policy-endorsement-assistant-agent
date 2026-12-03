@@ -6,7 +6,8 @@ const calculatorPort = Number(process.env.E2E_CALCULATOR_PORT ?? 3002);
 
 export default defineConfig({
   testDir: './e2e',
-  fullyParallel: true,
+  // Each test starts from a clean workflow over the same synthetic policies.
+  workers: 1,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
   reporter: [
@@ -32,7 +33,7 @@ export default defineConfig({
       command: 'npm run start -w apps/calculator',
       url: `http://localhost:${calculatorPort}/health`,
       env: { CALCULATOR_PORT: String(calculatorPort) },
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 60_000,
     },
     {
@@ -44,14 +45,14 @@ export default defineConfig({
         WEB_ORIGIN: `http://localhost:${webPort}`,
         CALCULATOR_URL: `http://127.0.0.1:${calculatorPort}`,
       },
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 60_000,
     },
     {
       command: `npx next start -p ${webPort}`,
       cwd: 'apps/web',
       url: `http://localhost:${webPort}`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 120_000,
     },
   ],

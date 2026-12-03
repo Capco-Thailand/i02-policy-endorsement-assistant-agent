@@ -100,6 +100,8 @@ vi.mock('./db.js', () => {
       correspondenceAddress: 'New address',
     })),
     evidenceDocument: vi.fn(async () => ({ product_id: 'PRODUCT' })),
+    linkedProposals: vi.fn(async () => []),
+    requestReplacement: vi.fn(async () => undefined),
     proposalForRequest: vi.fn(async () => state.proposal),
     saveProposal: vi.fn(async (proposal: Record<string, unknown>) => {
       state.proposal = proposal;
@@ -117,7 +119,7 @@ vi.mock('./db.js', () => {
         _policyId: string,
         _proposalId: string,
         decision: string,
-        now: number,
+        now: () => number,
       ) => {
         if (!state.proposal) return { kind: 'not-found' };
         if (state.proposal.status === 'DRAFT') return { kind: 'not-presented' };
@@ -131,7 +133,7 @@ vi.mock('./db.js', () => {
         state.proposal = {
           ...state.proposal,
           status: decision,
-          decidedAt: new Date(now).toISOString(),
+          decidedAt: new Date(now()).toISOString(),
         };
         return { kind: 'decided', proposal: state.proposal };
       },

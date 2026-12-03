@@ -186,7 +186,7 @@ integration('PostgreSQL persistence', () => {
     }
   });
   it('keeps request and audit durable without changing policy facts', async () => {
-    const requestTime = Date.now() + 10 * 365 * 24 * 60 * 60 * 1000;
+    const requestTime = Date.now() + 60 * 60 * 1000;
     const before = await db.policy('CUS-001', 'POL-NARIN-001');
     const app = await buildApp({ now: () => requestTime });
     let requestId: string;

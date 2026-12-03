@@ -1,18 +1,32 @@
-import { render, screen } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 import { ProposalPrepare } from './ProposalPrepare';
-import { usePrepareProposal } from '../lib/queries';
 
-vi.mock('../lib/queries', () => ({ usePrepareProposal: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
-it('FR-10 storage outage offers retry instead of saying request is ineligible', () => {
-  vi.mocked(usePrepareProposal).mockReturnValue({
-    isPending: false,
-    isError: true,
-    error: new Error('PROPOSAL_UNAVAILABLE'),
-  } as ReturnType<typeof usePrepareProposal>);
-  render(<ProposalPrepare policyId="POL" requestId="REQ" />);
-  expect(screen.getByRole('alert')).toHaveTextContent('Try again');
-  expect(screen.getByRole('alert')).not.toHaveTextContent('cannot proceed');
-});
+afterEach(() => vi.unstubAllGlobals());
+
+it.each([
+  ['PROPOSAL_UNAVAILABLE', 'Could not save the proposal. Try again.'],
+  ['CALCULATION_UNAVAILABLE', 'Could not calculate the proposal. Try again.'],
+])(
+  'FR-21 explains a retryable %s response specifically',
+  async (error, message) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ error }, { status: 503 })),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ProposalPrepare policyId="POL" requestId="REQ" />
+      </QueryClientProvider>,
+    );
+    const prepare = screen.getByRole('button', {
+      name: 'Prepare proposal for review',
+    });
+    fireEvent.click(prepare);
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(prepare).toBeEnabled();
+  },
+);
